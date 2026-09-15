@@ -1,0 +1,66 @@
+import Foundation
+
+struct Dhikr: Identifiable, Hashable {
+    /// "preset:<ad>" ya da "custom:<uuid>"
+    let id: String
+    let name: String
+    let arabic: String
+    let meaning: String
+    let target: Int
+}
+
+enum DhikrLibrary {
+    static let defaultKey = "preset:subhanallah"
+
+    static let presets: [Dhikr] = [
+        Dhikr(id: "preset:subhanallah", name: "Sübhanallah", arabic: "سُبْحَانَ الله", meaning: "Allah her türlü eksiklikten uzaktır", target: 33),
+        Dhikr(id: "preset:elhamdulillah", name: "Elhamdülillah", arabic: "اَلْحَمْدُ لِلّٰهِ", meaning: "Hamd Allah'a mahsustur", target: 33),
+        Dhikr(id: "preset:allahuekber", name: "Allahu Ekber", arabic: "اَللّٰهُ أَكْبَر", meaning: "Allah en büyüktür", target: 33),
+        Dhikr(id: "preset:lailaheillallah", name: "Lâ ilâhe illallah", arabic: "لَا إِلٰهَ إِلَّا الله", meaning: "Allah'tan başka ilah yoktur", target: 100),
+        Dhikr(id: "preset:estagfirullah", name: "Estağfirullah", arabic: "أَسْتَغْفِرُ الله", meaning: "Allah'tan bağışlanma dilerim", target: 100),
+        Dhikr(id: "preset:salavat", name: "Salavat-ı Şerife", arabic: "اَللّٰهُمَّ صَلِّ عَلَى سَيِّدِنَا مُحَمَّد", meaning: "Allah'ım, Efendimiz Muhammed'e salât eyle", target: 100),
+        Dhikr(id: "preset:subhanallahivebihamdihi", name: "Sübhânallâhi ve bihamdihî", arabic: "سُبْحَانَ اللهِ وَبِحَمْدِهِ", meaning: "Allah'ı hamd ile tesbih ederim", target: 100),
+        Dhikr(id: "preset:lahavle", name: "Lâ havle ve lâ kuvvete illâ billâh", arabic: "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِالله", meaning: "Güç ve kuvvet ancak Allah'a aittir", target: 100),
+        Dhikr(id: "preset:hasbunallah", name: "Hasbünallâhü ve ni'mel vekîl", arabic: "حَسْبُنَا اللهُ وَنِعْمَ الْوَكِيل", meaning: "Allah bize yeter, O ne güzel vekildir", target: 100),
+        Dhikr(id: "preset:bismillah", name: "Bismillâhirrahmânirrahîm", arabic: "بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيم", meaning: "Rahmân ve Rahîm olan Allah'ın adıyla", target: 21),
+    ]
+
+    static func key(for custom: CustomDhikr) -> String {
+        "custom:\(custom.id.uuidString)"
+    }
+
+    static func dhikr(for custom: CustomDhikr) -> Dhikr {
+        Dhikr(id: key(for: custom), name: custom.name, arabic: custom.arabic, meaning: custom.meaning, target: max(custom.target, 1))
+    }
+
+    /// Seçili anahtarı çözer; silinmiş bir özel zikre işaret ediyorsa varsayılana döner.
+    static func resolve(_ key: String, customs: [CustomDhikr]) -> Dhikr {
+        if let preset = presets.first(where: { $0.id == key }) { return preset }
+        if let custom = customs.first(where: { self.key(for: $0) == key }) { return dhikr(for: custom) }
+        return presets[0]
+    }
+}
+
+struct TesbihatStep: Identifiable {
+    let id: Int
+    let name: String
+    let arabic: String
+    let meaning: String
+    let target: Int
+}
+
+/// Namaz sonrası tesbihat: 33 Sübhanallah, 33 Elhamdülillah, 33 Allahu Ekber ve tehlil.
+enum Tesbihat {
+    static let steps: [TesbihatStep] = [
+        TesbihatStep(id: 0, name: "Sübhanallah", arabic: "سُبْحَانَ الله", meaning: "Allah her türlü eksiklikten uzaktır", target: 33),
+        TesbihatStep(id: 1, name: "Elhamdülillah", arabic: "اَلْحَمْدُ لِلّٰهِ", meaning: "Hamd Allah'a mahsustur", target: 33),
+        TesbihatStep(id: 2, name: "Allahu Ekber", arabic: "اَللّٰهُ أَكْبَر", meaning: "Allah en büyüktür", target: 33),
+        TesbihatStep(
+            id: 3,
+            name: "Tehlil",
+            arabic: "لَا إِلٰهَ إِلَّا اللهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِير",
+            meaning: "Lâ ilâhe illallâhü vahdehû lâ şerîke leh, lehül mülkü ve lehül hamdü ve hüve alâ külli şey'in kadîr",
+            target: 1
+        ),
+    ]
+}

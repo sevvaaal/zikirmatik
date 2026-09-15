@@ -1,0 +1,285 @@
+import SwiftUI
+import SwiftData
+
+struct TesbihatView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.palette) private var palette
+
+    @AppStorage("tesbihatStep") private var step = 0
+    @AppStorage("tesbihatCount") private var count = 0
+    @AppStorage("tesbihatCompleted") private var completedSessions = 0
+
+    @State private var todayStat: DailyStat?
+    @State private var isRestartPresented = false
+    @ScaledMetric(relativeTo: .largeTitle) private var counterSize: CGFloat = 84
+    @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 34
+
+    private var steps: [TesbihatStep] { Tesbihat.steps }
+    private var isFinished: Bool { step >= steps.count }
+    private var current: TesbihatStep { steps[min(max(step, 0), steps.count - 1)] }
+
+    var body: some View {
+        ZStack {
+            palette.background.ignoresSafeArea()
+            PatternBackground()
+
+            VStack(spacing: 0) {
+                header
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+
+                stepIndicator
+                    .padding(.horizontal, 28)
+                    .padding(.top, 18)
+
+                if isFinished {
+                    finished
+                } else {
+                    title
+                        .padding(.top, 22)
+                        .padding(.horizontal, 28)
+
+                    tapArea
+
+                    controls
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 10)
+                }
+            }
+        }
+        .confirmationDialog("Tesbihat baştan başlasın mı?", isPresented: $isRestartPresented, titleVisibility: .visible) {
+            Button("Baştan başla", role: .destructive) { restart() }
+            Button("Vazgeç", role: .cancel) {}
+        }
+        .onAppear { Feedback.prepare() }
+    }
+
+    // MARK: - Parçalar
+
+    private var header: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Namaz Tesbihatı")
+                    .font(.serif(.title2, .semibold))
+                    .foregroundStyle(palette.ink)
+                Text("33 · 33 · 33 · Tehlil")
+                    .font(.caption)
+                    .foregroundStyle(palette.muted)
+            }
+            Spacer()
+            if !isFinished && (step > 0 || count > 0) {
+                Button {
+                    isRestartPresented = true
+                } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                        .frame(width: 20)
+                }
+                .buttonStyle(PillButtonStyle())
+                .accessibilityLabel("Baştan başla")
+            }
+        }
+    }
+
+    private var stepIndicator: some View {
+        HStack(spacing: 8) {
+            ForEach(steps) { item in
+                VStack(spacing: 6) {
+                    Capsule()
+                        .fill(item.id < step ? palette.primary : (item.id == step ? palette.accent : palette.line))
+                        .frame(height: 5)
+                    Text(item.id == 3 ? "Tehlil" : "\(item.target)")
+                        .font(.caption2)
+                        .foregroundStyle(item.id == step ? palette.ink : palette.muted)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isFinished ? "Tesbihat tamamlandı" : "Adım \(step + 1) / \(steps.count)")
+    }
+
+    private var title: some View {
+        VStack(spacing: 10) {
+            Text(current.arabic)
+                .font(.arabic(current.id == 3 ? arabicSize * 0.62 : arabicSize))
+                .foregroundStyle(palette.ink)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .minimumScaleFactor(0.6)
+
+            OrnamentDivider()
+
+            Text(current.meaning)
+                .font(.serif(.subheadline, .regular))
+                .italic()
+                .foregroundStyle(palette.muted)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .minimumScaleFactor(0.8)
+        }
+    }
+
+    private var tapArea: some View {
+        ZStack {
+            BeadRing(total: current.target, filled: count)
+                .padding(22)
+
+            VStack(spacing: 2) {
+                Text("\(count)")
+                    .font(.serifSize(counterSize, .bold))
+                    .foregroundStyle(palette.ink)
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                Text("/ \(current.target)")
+                    .font(.serif(.footnote, .regular))
+                    .foregroundStyle(palette.muted)
+                    .monospacedDigit()
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: 380)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture { handleTap() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(current.name) çek")
+        .accessibilityValue("\(count)")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var controls: some View {
+        HStack {
+            Button {
+                undo()
+            } label: {
+                Label("Geri al", systemImage: "arrow.uturn.backward")
+            }
+            .buttonStyle(PillButtonStyle())
+            .disabled(count == 0)
+
+            Spacer()
+
+            Text("Adım \(step + 1) / \(steps.count)")
+                .font(.serif(.subheadline))
+                .foregroundStyle(palette.ink)
+                .monospacedDigit()
+
+            Spacer()
+
+            Button {
+                skipStep()
+            } label: {
+                Label("Atla", systemImage: "chevron.right.2")
+            }
+            .buttonStyle(PillButtonStyle())
+        }
+    }
+
+    private var finished: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: 56))
+                .foregroundStyle(palette.accent)
+            Text("Tesbihat tamamlandı")
+                .font(.serif(.title, .semibold))
+                .foregroundStyle(palette.ink)
+            Text("Allah kabul etsin.")
+                .font(.serif(.body, .regular))
+                .italic()
+                .foregroundStyle(palette.muted)
+            if completedSessions > 1 {
+                Text("Toplam \(completedSessions) tesbihat")
+                    .font(.caption)
+                    .foregroundStyle(palette.muted)
+            }
+            Spacer()
+            Button {
+                restart()
+            } label: {
+                Label("Yeniden başla", systemImage: "arrow.counterclockwise")
+            }
+            .buttonStyle(PillButtonStyle(prominent: true))
+            .padding(.bottom, 24)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 28)
+    }
+
+    // MARK: - İşlemler
+
+    private func handleTap() {
+        guard !isFinished else { return }
+        if count >= current.target {
+            advance()
+            return
+        }
+        withAnimation(.snappy(duration: 0.2)) {
+            count += 1
+        }
+        bumpToday(1)
+        if count >= current.target {
+            completeStep()
+        } else {
+            Feedback.tap()
+        }
+    }
+
+    private func completeStep() {
+        Feedback.complete()
+        modelContext.insert(DhikrRecord(name: current.name, arabic: current.arabic, count: current.target))
+        let finishedStep = step
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            if step == finishedStep && count >= current.target {
+                advance()
+            }
+        }
+    }
+
+    private func advance() {
+        withAnimation(.snappy(duration: 0.3)) {
+            count = 0
+            step += 1
+        }
+        if step >= steps.count {
+            completedSessions += 1
+        }
+    }
+
+    private func skipStep() {
+        guard !isFinished else { return }
+        withAnimation(.snappy(duration: 0.3)) {
+            count = 0
+            step += 1
+        }
+        if step >= steps.count {
+            completedSessions += 1
+        }
+    }
+
+    private func undo() {
+        guard count > 0 else { return }
+        withAnimation(.snappy(duration: 0.2)) {
+            count -= 1
+        }
+        bumpToday(-1)
+        Feedback.tap()
+    }
+
+    private func restart() {
+        withAnimation(.snappy(duration: 0.3)) {
+            count = 0
+            step = 0
+        }
+    }
+
+    private func bumpToday(_ delta: Int) {
+        let stat = DailyStats.today(reusing: todayStat, in: modelContext)
+        todayStat = stat
+        stat.count = max(0, stat.count + delta)
+    }
+}
+
+#Preview {
+    TesbihatView()
+        .modelContainer(for: [DhikrRecord.self, DailyStat.self], inMemory: true)
+}

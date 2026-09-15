@@ -1,78 +1,179 @@
 import SwiftUI
-import UIKit
-
-enum AppTheme: String, CaseIterable, Identifiable {
-    case yesil, mavi, mor, kahve, turuncu
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .yesil: return "Yeşil"
-        case .mavi: return "Mavi"
-        case .mor: return "Mor"
-        case .kahve: return "Kahverengi"
-        case .turuncu: return "Turuncu"
-        }
-    }
-
-    var color: Color {
-        switch self {
-        case .yesil: return .green
-        case .mavi: return .blue
-        case .mor: return .purple
-        case .kahve: return .brown
-        case .turuncu: return .orange
-        }
-    }
-}
+import SwiftData
 
 struct SettingsView: View {
-    @AppStorage("themeColor") private var themeColorRaw = AppTheme.yesil.rawValue
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.palette) private var palette
 
-    private var selectedTheme: AppTheme {
-        AppTheme(rawValue: themeColorRaw) ?? .yesil
+    @AppStorage(SettingsKey.theme) private var themeRaw = AppTheme.zumrut.rawValue
+    @AppStorage(SettingsKey.haptics) private var haptics = true
+    @AppStorage(SettingsKey.completionSound) private var completionSound = true
+    @AppStorage(SettingsKey.tapSound) private var tapSound = false
+    @AppStorage(SettingsKey.keepAwake) private var keepAwake = true
+    @AppStorage(SettingsKey.dailyGoal) private var dailyGoal = 100
+    @AppStorage(SettingsKey.reminderEnabled) private var reminderEnabled = false
+    @AppStorage(SettingsKey.reminderMinutes) private var reminderMinutes = 21 * 60
+
+    @State private var isClearPresented = false
+    @State private var isPermissionDeniedPresented = false
+
+    private let goalPresets = [33, 99, 100, 300, 500, 1000]
+
+    private var selectedTheme: AppTheme { AppTheme(rawValue: themeRaw) ?? .zumrut }
+
+    private var goalOptions: [Int] {
+        goalPresets.contains(dailyGoal) ? goalPresets : (goalPresets + [dailyGoal]).sorted()
+    }
+
+    private var reminderTime: Binding<Date> {
+        Binding {
+            Calendar.current.date(bySettingHour: reminderMinutes / 60, minute: reminderMinutes % 60, second: 0, of: .now) ?? .now
+        } set: { date in
+            let components = Calendar.current.dateComponents([.hour, .minute], from: date)
+            reminderMinutes = (components.hour ?? 0) * 60 + (components.minute ?? 0)
+        }
+    }
+
+    private var appVersion: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        return "\(version) (\(build))"
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Tema rengi") {
-                    HStack(spacing: 20) {
+                Section {
+                    ScreenHeader(title: "Ayarlar", subtitle: "Zikirmatik \(appVersion)") {
+                        EmptyView()
+                    }
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 0, trailing: 20))
+                .listRowSeparator(.hidden)
+
+                Section("Tema") {
+                    HStack(spacing: 18) {
                         ForEach(AppTheme.allCases) { theme in
                             Button {
-                                themeColorRaw = theme.rawValue
+                                themeRaw = theme.rawValue
                             } label: {
-                                Circle()
-                                    .fill(theme.color)
-                                    .frame(width: 36, height: 36)
-                                    .overlay(
-                                        Circle()
-                                            .stroke(Color.primary, lineWidth: selectedTheme == theme ? 3 : 0)
-                                    )
+                                ZStack {
+                                    Circle()
+                                        .fill(theme.primary)
+                                        .frame(width: 38, height: 38)
+                                    if selectedTheme == theme {
+                                        Image(systemName: "checkmark")
+                                            .font(.footnote.weight(.bold))
+                                            .foregroundStyle(palette.surface)
+                                    }
+                                }
+                                .overlay(
+                                    Circle().stroke(palette.accent, lineWidth: selectedTheme == theme ? 2 : 0)
+                                        .padding(-3)
+                                )
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(theme.label)
+                            .accessibilityAddTraits(selectedTheme == theme ? .isSelected : [])
                         }
+                        Spacer()
                     }
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 6)
+                }
+
+                Section("Geri bildirim") {
+                    Toggle("Titreşim", isOn: $haptics)
+                    Toggle("Tur tamamlanınca ses", isOn: $completionSound)
+                    Toggle("Her dokunuşta tık sesi", isOn: $tapSound)
                 }
 
                 Section {
-                    Button {
-                        openAppSettings()
-                    } label: {
-                        Label("Yazı boyutunu ayarla", systemImage: "textformat.size")
+                    Toggle("Ekran açık kalsın", isOn: $keepAwake)
+                } footer: {
+                    Text("Zikir çekerken ekran kendiliğinden kararmaz.")
+                }
+
+                Section {
+                    Picker("Günlük hedef", selection: $dailyGoal) {
+                        ForEach(goalOptions, id: \.self) { goal in
+                            Text("\(goal)").tag(goal)
+                        }
                     }
                 } footer: {
-                    Text("iOS Ayarlar'dan bu uygulama için yazı boyutunu büyütebilirsin.")
+                    Text("Geçmiş sekmesindeki ilerleme halkası ve seri bu hedefe göre hesaplanır.")
                 }
+
+                Section {
+                    Toggle("Günlük hatırlatıcı", isOn: $reminderEnabled)
+                    if reminderEnabled {
+                        DatePicker("Saat", selection: reminderTime, displayedComponents: .hourAndMinute)
+                            .environment(\.locale, appLocale)
+                    }
+                } footer: {
+                    Text("Her gün seçtiğin saatte bir bildirim gelir.")
+                }
+
+                Section {
+                    Button(role: .destructive) {
+                        isClearPresented = true
+                    } label: {
+                        Label("Tüm verileri sil", systemImage: "trash")
+                    }
+                } footer: {
+                    Text("Tur kayıtları, günlük toplamlar ve eklediğin zikirler silinir. Ayarlar korunur.")
+                }
+
             }
-            .navigationTitle("Ayarlar")
+            .listRowBackground(palette.surface)
+            .scrollContentBackground(.hidden)
+            .contentMargins(.top, 0, for: .scrollContent)
+            .background(palette.background)
+            .toolbar(.hidden, for: .navigationBar)
+            .confirmationDialog("Tüm veriler silinsin mi?", isPresented: $isClearPresented, titleVisibility: .visible) {
+                Button("Sil", role: .destructive) { clearAllData() }
+                Button("Vazgeç", role: .cancel) {}
+            }
+            .alert("Bildirim izni yok", isPresented: $isPermissionDeniedPresented) {
+                Button("Ayarları aç") { openSystemSettings() }
+                Button("Tamam", role: .cancel) {}
+            } message: {
+                Text("Hatırlatıcı için iOS Ayarlar'dan bu uygulamaya bildirim izni vermen gerekiyor.")
+            }
+            .onChange(of: reminderEnabled) { _, _ in syncReminder() }
+            .onChange(of: reminderMinutes) { _, _ in syncReminder() }
+        }
+        .tint(palette.primary)
+    }
+
+    private func syncReminder() {
+        guard reminderEnabled else {
+            Reminder.cancel()
+            return
+        }
+        Task {
+            let granted = await Reminder.schedule(minutesFromMidnight: reminderMinutes)
+            if !granted {
+                reminderEnabled = false
+                isPermissionDeniedPresented = true
+            }
         }
     }
 
-    private func openAppSettings() {
+    private func clearAllData() {
+        try? modelContext.delete(model: DhikrRecord.self)
+        try? modelContext.delete(model: DailyStat.self)
+        try? modelContext.delete(model: CustomDhikr.self)
+        UserDefaults.standard.set(0, forKey: "count")
+        UserDefaults.standard.set(0, forKey: "completedRounds")
+        UserDefaults.standard.set(0, forKey: "esmaCount")
+        UserDefaults.standard.set(0, forKey: "tesbihatStep")
+        UserDefaults.standard.set(0, forKey: "tesbihatCount")
+        UserDefaults.standard.set(0, forKey: "tesbihatCompleted")
+        UserDefaults.standard.set(DhikrLibrary.defaultKey, forKey: "selectedDhikrKey")
+    }
+
+    private func openSystemSettings() {
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
         UIApplication.shared.open(url)
     }
@@ -80,4 +181,5 @@ struct SettingsView: View {
 
 #Preview {
     SettingsView()
+        .modelContainer(for: [DhikrRecord.self, DailyStat.self, CustomDhikr.self], inMemory: true)
 }
