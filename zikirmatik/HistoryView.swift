@@ -83,18 +83,23 @@ struct HistoryView: View {
                     .listRowBackground(palette.surface)
                 } header: {
                     Text("Uzun vadeli hedefler")
+                        .foregroundStyle(palette.muted)
                 } footer: {
                     if goals.isEmpty {
                         Text("Örneğin 40 günde 10.000 salavat. Kaç kaldığını ve günde kaç çekmen gerektiğini gösterir.")
+                            .foregroundStyle(palette.muted)
                     }
                 }
 
                 if groups.isEmpty {
-                    Section("Kayıtlar") {
+                    Section {
                         Text("Henüz kayıt yok. Hedefe ulaşınca, sınırsız modda ise sayacı sıfırlayınca burada görünür.")
                             .font(.subheadline)
                             .foregroundStyle(palette.muted)
                             .listRowBackground(palette.surface)
+                    } header: {
+                        Text("Kayıtlar")
+                            .foregroundStyle(palette.muted)
                     }
                 } else {
                     ForEach(groups) { group in
@@ -107,13 +112,14 @@ struct HistoryView: View {
                             }
                         } header: {
                             Text(dayLabel(group.day))
+                                .foregroundStyle(palette.muted)
                         }
                     }
                 }
             }
             .scrollContentBackground(.hidden)
             .contentMargins(.top, 0, for: .scrollContent)
-            .background(palette.background)
+            .background { SkyBackground(showsStars: false) }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $isGoalFormPresented) { LongGoalForm(today: today) }
             .confirmationDialog("Tamamlanan tur kayıtları silinsin mi? Günlük toplamlar korunur.", isPresented: $isClearPresented, titleVisibility: .visible) {

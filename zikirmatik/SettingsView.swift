@@ -76,20 +76,26 @@ struct SettingsView: View {
                         Toggle("Saate göre gökyüzü", isOn: $skyBackground)
                     } header: {
                         Text("Tema")
+                            .foregroundStyle(palette.muted)
                     } footer: {
-                        Text("Sayaç ekranlarının zemini gün doğumundan geceye renk değiştirir. Konum istemez, saatler yaklaşıktır.")
+                        Text("Zemin gün doğumundan geceye renk değiştirir. Konum istemez, saatler yaklaşıktır.")
+                            .foregroundStyle(palette.muted)
                     }
 
-                    Section("Geri bildirim") {
+                    Section {
                         Toggle("Titreşim", isOn: $haptics)
                         Toggle("Tur tamamlanınca ses", isOn: $completionSound)
                         Toggle("Her dokunuşta tık sesi", isOn: $tapSound)
+                    } header: {
+                        Text("Geri bildirim")
+                            .foregroundStyle(palette.muted)
                     }
 
                     Section {
                         Toggle("Ekran açık kalsın", isOn: $keepAwake)
                     } footer: {
                         Text("Zikir, Tesbihat ve Esmâ sekmelerinde ekran kendiliğinden kararmaz.")
+                            .foregroundStyle(palette.muted)
                     }
 
                     Section {
@@ -100,6 +106,7 @@ struct SettingsView: View {
                         }
                     } footer: {
                         Text("Geçmiş sekmesindeki halka bu sayıya göre dolar.")
+                            .foregroundStyle(palette.muted)
                     }
 
                     Section {
@@ -110,6 +117,7 @@ struct SettingsView: View {
                         }
                     } footer: {
                         Text("Gece geç saatte çekiyorsan ileri al; o saate kadar çektiklerin önceki güne yazılır, serin bölünmez.")
+                            .foregroundStyle(palette.muted)
                     }
 
                     Section {
@@ -127,6 +135,7 @@ struct SettingsView: View {
                         }
                     } footer: {
                         Text("Her gün seçtiğin saatte bir bildirim gelir.")
+                            .foregroundStyle(palette.muted)
                     }
 
                     Section {
@@ -142,16 +151,21 @@ struct SettingsView: View {
                         }
                     } header: {
                         Text("Yedek")
+                            .foregroundStyle(palette.muted)
                     } footer: {
                         Text("Kayıtların, zikirlerin, hedeflerin ve ayarların tek dosyaya yazılır. Telefon değiştirirsen o dosyadan geri yüklersin.")
+                            .foregroundStyle(palette.muted)
                     }
 
-                    Section("Yardım") {
+                    Section {
                         Button {
                             isGuidePresented = true
                         } label: {
                             Label("Kullanım kılavuzu", systemImage: "book")
                         }
+                    } header: {
+                        Text("Yardım")
+                            .foregroundStyle(palette.muted)
                     }
 
                     Section {
@@ -162,13 +176,14 @@ struct SettingsView: View {
                         }
                     } footer: {
                         Text("Tur kayıtları, günlük toplamlar, uzun vadeli hedefler ve eklediğin zikirler silinir. Ayarlar korunur.")
+                            .foregroundStyle(palette.muted)
                     }
                 }
                 .listRowBackground(palette.surface)
             }
             .scrollContentBackground(.hidden)
             .contentMargins(.top, 0, for: .scrollContent)
-            .background(palette.background)
+            .background { SkyBackground(showsStars: false) }
             .toolbar(.hidden, for: .navigationBar)
             .confirmationDialog("Tüm veriler silinsin mi?", isPresented: $isClearPresented, titleVisibility: .visible) {
                 Button("Sil", role: .destructive) { clearAllData() }

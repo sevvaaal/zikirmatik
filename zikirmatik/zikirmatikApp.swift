@@ -93,7 +93,7 @@ struct RootView: View {
 
     private func tab(_ view: some View, _ title: String, _ icon: String, _ index: Int) -> some View {
         view
-            .environment(\.palette, skyBackground && index < 3 ? palette.onSky : palette)
+            .environment(\.palette, skyBackground ? palette.onSky : palette)
             .toolbarBackground(palette.surface, for: .tabBar)
             .toolbarBackground(.visible, for: .tabBar)
             .tabItem { Label(title, systemImage: icon) }

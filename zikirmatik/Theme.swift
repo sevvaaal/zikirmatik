@@ -36,8 +36,8 @@ struct Palette {
     /// Çizilen tanelerin adı. Koyu görünümde aynı adla, alt tonu temaya uyan ay taşı gelir.
     let beads: String
     let accent = Color(light: 0xB58E2F, dark: 0xD8B75E)
-    let background = Color(light: 0xF5F0E5, dark: 0x111512)
-    let surface = Color(light: 0xFCFAF4, dark: 0x1A201D)
+    var background = Color(light: 0xF5F0E5, dark: 0x111512)
+    var surface = Color(light: 0xFCFAF4, dark: 0x1A201D)
     let ink = Color(light: 0x1F2724, dark: 0xEEE8DA)
     var muted = Color(light: 0x5F6964, dark: 0x99A39D)
     var line = Color(light: 0xE2DACB, dark: 0x2A322E)
@@ -47,11 +47,14 @@ struct Palette {
         LinearGradient(colors: [primary, primary.opacity(0.68)], startPoint: .top, endPoint: .bottom)
     }
 
-    /// Gökyüzü zemininde ikincil yazı ve çizgiler biraz daha belirgin olmalı.
+    /// Gökyüzü zemininde ikincil yazı ve çizgiler biraz daha belirgin olmalı;
+    /// gece kartlar ve açılan sayfalar yeşilimsi siyah yerine laciverte döner.
     var onSky: Palette {
         var copy = self
         copy.muted = Color(light: 0x464F4B, dark: 0xB4BDB7)
         copy.line = ink.opacity(0.18)
+        copy.background = Color(light: 0xF5F0E5, dark: 0x0F1424)
+        copy.surface = Color(light: 0xFCFAF4, dark: 0x1B2238)
         return copy
     }
 }

@@ -117,11 +117,13 @@ extension EnvironmentValues {
     }
 }
 
-/// Sayaç ekranlarının zemini: saate göre gökyüzü ya da sade renk.
+/// Sekmelerin zemini: saate göre gökyüzü ya da sade renk.
 struct SkyBackground: View {
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.skyMoment) private var moment
+    /// Kaydırılan listelerde yıldızlar yazı ve kartların arkasından geçeceği için kapatılır.
+    var showsStars = true
 
     var body: some View {
         ZStack {
@@ -131,7 +133,7 @@ struct SkyBackground: View {
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                if moment.isNight, colorScheme == .dark {
+                if showsStars, moment.isNight, colorScheme == .dark {
                     NightStars()
                 }
             } else {

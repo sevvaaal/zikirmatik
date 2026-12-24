@@ -40,6 +40,8 @@ struct SkyTests {
             // Ana renk yalnız büyük başlıklarda doğrudan gökyüzünün üstünde.
             for theme in AppTheme.allCases {
                 #expect(contrast(luminance(theme.primary, style), worstTitle) >= 3, "\(theme.label)")
+                // Kart ve düğmelerin üstündeki küçük yazılar.
+                #expect(contrast(luminance(theme.primary, style), luminance(palette.surface, style)) >= 4, "\(theme.label)")
             }
         }
     }
