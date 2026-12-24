@@ -6,8 +6,19 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXContainerItemProxy section */
+		5AD1A0083027AF6A00EFDF35 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5AD17F7E3027AF6A00EFDF35 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5AD17F853027AF6A00EFDF35;
+			remoteInfo = zikirmatik;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		5AD17F863027AF6A00EFDF35 /* zikirmatik.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = zikirmatik.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5AD1A0013027AF6A00EFDF35 /* zikirmatikTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = zikirmatikTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -16,10 +27,22 @@
 			path = zikirmatik;
 			sourceTree = "<group>";
 		};
+		5AD1A0023027AF6A00EFDF35 /* zikirmatikTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = zikirmatikTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		5AD17F833027AF6A00EFDF35 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5AD1A0053027AF6A00EFDF35 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -33,6 +56,7 @@
 			isa = PBXGroup;
 			children = (
 				5AD17F883027AF6A00EFDF35 /* zikirmatik */,
+				5AD1A0023027AF6A00EFDF35 /* zikirmatikTests */,
 				5AD17F873027AF6A00EFDF35 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,6 +65,7 @@
 			isa = PBXGroup;
 			children = (
 				5AD17F863027AF6A00EFDF35 /* zikirmatik.app */,
+				5AD1A0013027AF6A00EFDF35 /* zikirmatikTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -70,6 +95,29 @@
 			productReference = 5AD17F863027AF6A00EFDF35 /* zikirmatik.app */;
 			productType = "com.apple.product-type.application";
 		};
+		5AD1A0033027AF6A00EFDF35 /* zikirmatikTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5AD1A0093027AF6A00EFDF35 /* Build configuration list for PBXNativeTarget "zikirmatikTests" */;
+			buildPhases = (
+				5AD1A0043027AF6A00EFDF35 /* Sources */,
+				5AD1A0053027AF6A00EFDF35 /* Frameworks */,
+				5AD1A0063027AF6A00EFDF35 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5AD1A0073027AF6A00EFDF35 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				5AD1A0023027AF6A00EFDF35 /* zikirmatikTests */,
+			);
+			name = zikirmatikTests;
+			packageProductDependencies = (
+			);
+			productName = zikirmatikTests;
+			productReference = 5AD1A0013027AF6A00EFDF35 /* zikirmatikTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -82,6 +130,10 @@
 				TargetAttributes = {
 					5AD17F853027AF6A00EFDF35 = {
 						CreatedOnToolsVersion = 26.6;
+					};
+					5AD1A0033027AF6A00EFDF35 = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = 5AD17F853027AF6A00EFDF35;
 					};
 				};
 			};
@@ -100,12 +152,20 @@
 			projectRoot = "";
 			targets = (
 				5AD17F853027AF6A00EFDF35 /* zikirmatik */,
+				5AD1A0033027AF6A00EFDF35 /* zikirmatikTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		5AD17F843027AF6A00EFDF35 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5AD1A0063027AF6A00EFDF35 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -122,7 +182,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5AD1A0043027AF6A00EFDF35 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5AD1A0073027AF6A00EFDF35 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5AD17F853027AF6A00EFDF35 /* zikirmatik */;
+			targetProxy = 5AD1A0083027AF6A00EFDF35 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		5AD17F8F3027AF6C00EFDF35 /* Debug */ = {
@@ -310,6 +385,40 @@
 			};
 			name = Release;
 		};
+		5AD1A00A3027AF6A00EFDF35 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6R7D3PT288;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sevval.zikirmatikTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/zikirmatik.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/zikirmatik";
+			};
+			name = Debug;
+		};
+		5AD1A00B3027AF6A00EFDF35 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 6R7D3PT288;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sevval.zikirmatikTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/zikirmatik.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/zikirmatik";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -327,6 +436,15 @@
 			buildConfigurations = (
 				5AD17F923027AF6C00EFDF35 /* Debug */,
 				5AD17F933027AF6C00EFDF35 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5AD1A0093027AF6A00EFDF35 /* Build configuration list for PBXNativeTarget "zikirmatikTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5AD1A00A3027AF6A00EFDF35 /* Debug */,
+				5AD1A00B3027AF6A00EFDF35 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -88,8 +88,11 @@ Xcode'da bir simülatör seçip <kbd>⌘</kbd> <kbd>R</kbd> ile çalıştır. Ke
 | `HistoryView.swift` | Geçmiş, hedef ve grafik |
 | `SettingsView.swift` | Ayarlar |
 | `GuideView.swift` | Kullanım kılavuzu |
+| `Counting.swift` | Üç sayacın sayım kuralları |
 | `Models.swift` | SwiftData modelleri |
 | `Services.swift` | Titreşim, ses, istatistik ve hatırlatıcı |
 | `Theme.swift` | Renkler, yazı tipleri ve ortak bileşenler |
+
+Sayım kurallarının testleri `zikirmatikTests` klasöründe; Xcode'da <kbd>⌘</kbd> <kbd>U</kbd> ile çalışır.
 
 Arayüz SwiftUI, kayıtlar SwiftData, grafik Swift Charts ile yapıldı.

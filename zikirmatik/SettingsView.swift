@@ -188,18 +188,7 @@ struct SettingsView: View {
     }
 
     private func clearAllData() {
-        try? modelContext.delete(model: DhikrRecord.self)
-        try? modelContext.delete(model: DailyStat.self)
-        try? modelContext.delete(model: CustomDhikr.self)
-        UserDefaults.standard.set(0, forKey: "count")
-        UserDefaults.standard.set(0, forKey: "completedRounds")
-        UserDefaults.standard.set(0, forKey: "esmaCount")
-        UserDefaults.standard.set(0, forKey: "tesbihatStep")
-        UserDefaults.standard.set(0, forKey: "tesbihatCount")
-        UserDefaults.standard.set(0, forKey: "tesbihatCompleted")
-        UserDefaults.standard.set(DhikrLibrary.defaultKey, forKey: "selectedDhikrKey")
-        UserDefaults.standard.set(0, forKey: "target")
-        UserDefaults.standard.removeObject(forKey: DhikrProgress.storageKey)
+        try? AppData.clear(in: modelContext)
     }
 
     private func openSystemSettings() {

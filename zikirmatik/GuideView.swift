@@ -37,6 +37,7 @@ struct GuideView: View {
         Page(id: 4, icon: "book.closed.fill", title: "Esmâ-ül Hüsnâ", lines: [
             "Allah'ın 99 ismi, her birinin anlamı ve zikir sayısıyla.",
             "Sayı dolunca bir sonraki isme geçer. \"Liste\" düğmesinden arayıp istediğin isme atlayabilirsin.",
+            "Başka isme geçersen yarım kalan sayın durur.",
         ]),
         Page(id: 5, icon: "chart.bar.fill", title: "Geçmiş ve hedef", lines: [
             "Her dokunuş günün toplamına yazılır; tamamlanan turlar ayrıca listelenir.",

@@ -7,14 +7,29 @@ struct EsmaulHusnaView: View {
 
     @AppStorage("esmaIndex") private var index = 0
     @AppStorage("esmaCount") private var esmaCount = 0
+    @AppStorage(EsmaSession.storageKey) private var savedData = Data()
 
-    @State private var todayStat: DailyStat?
     /// Son tamamlanan turun kaydı; tur geri alınırsa Geçmiş'ten silinir.
     @State private var lastRecord: DhikrRecord?
     @State private var isListPresented = false
     @ScaledMetric(relativeTo: .largeTitle) private var counterSize: CGFloat = 76
     @ScaledMetric(relativeTo: .largeTitle) private var arabicSize: CGFloat = 52
 
+    /// Seçili ismin sayacı ve diğer isimlerde yarım kalanlar; kuralları Counting.swift'te.
+    private var session: EsmaSession {
+        get {
+            EsmaSession(
+                index: min(max(index, 0), esmaulHusnaList.count - 1),
+                count: esmaCount,
+                saved: EsmaSession.decode(savedData)
+            )
+        }
+        nonmutating set {
+            index = newValue.index
+            esmaCount = newValue.count
+            savedData = EsmaSession.encode(newValue.saved)
+        }
+    }
     private var current: EsmaName { esmaulHusnaList[min(max(index, 0), esmaulHusnaList.count - 1)] }
 
     var body: some View {
@@ -39,7 +54,7 @@ struct EsmaulHusnaView: View {
             }
         }
         .sheet(isPresented: $isListPresented) {
-            EsmaulHusnaListView(selectedIndex: $index, esmaCount: $esmaCount)
+            EsmaulHusnaListView(selectedIndex: index) { session.go(to: $0) }
         }
         .onAppear { Feedback.prepare() }
     }
@@ -164,71 +179,52 @@ struct EsmaulHusnaView: View {
     // MARK: - İşlemler
 
     private func handleTap() {
-        if esmaCount >= current.zikirSayisi {
-            goToNext()
+        var next = session
+        let result = next.tap()
+        withAnimation(.snappy(duration: 0.2)) { session = next }
+        DailyStats.add(1, in: modelContext)
+        guard result == .roundCompleted else {
+            Feedback.tap()
             return
         }
-        withAnimation(.snappy(duration: 0.2)) {
-            esmaCount += 1
-        }
-        bumpToday(1)
-        if esmaCount >= current.zikirSayisi {
-            Feedback.complete()
-            let record = DhikrRecord(name: current.name, arabic: current.arabic, count: current.zikirSayisi)
-            modelContext.insert(record)
-            lastRecord = record
-            let finishedIndex = index
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                if index == finishedIndex && esmaCount >= current.zikirSayisi {
-                    goToNext()
-                }
-            }
-        } else {
-            Feedback.tap()
+        Feedback.complete()
+        let record = DhikrRecord(name: current.name, arabic: current.arabic, count: current.zikirSayisi)
+        modelContext.insert(record)
+        lastRecord = record
+        let finishedIndex = index
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            guard index == finishedIndex else { return }
+            withAnimation(.snappy(duration: 0.3)) { session.finishName() }
         }
     }
 
     private func undo() {
         guard esmaCount > 0 else { return }
-        if esmaCount >= current.zikirSayisi, let record = lastRecord {
+        var next = session
+        if next.undo(), let record = lastRecord {
             // Dolan tur geri alınıyor; yeniden dolunca ikinci kez yazılmasın.
             modelContext.delete(record)
             lastRecord = nil
         }
-        withAnimation(.snappy(duration: 0.2)) {
-            esmaCount -= 1
-        }
-        bumpToday(-1)
+        withAnimation(.snappy(duration: 0.2)) { session = next }
+        DailyStats.add(-1, in: modelContext)
         Feedback.tap()
     }
 
     private func goToNext() {
-        withAnimation(.snappy(duration: 0.3)) {
-            esmaCount = 0
-            index = index >= esmaulHusnaList.count - 1 ? 0 : index + 1
-        }
+        withAnimation(.snappy(duration: 0.3)) { session.next() }
     }
 
     private func goToPrevious() {
-        guard index > 0 else { return }
-        withAnimation(.snappy(duration: 0.3)) {
-            esmaCount = 0
-            index -= 1
-        }
-    }
-
-    private func bumpToday(_ delta: Int) {
-        let stat = DailyStats.today(reusing: todayStat, in: modelContext)
-        todayStat = stat
-        stat.count = max(0, stat.count + delta)
+        withAnimation(.snappy(duration: 0.3)) { session.previous() }
     }
 }
 
 struct EsmaulHusnaListView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
-    @Binding var selectedIndex: Int
-    @Binding var esmaCount: Int
+    let selectedIndex: Int
+    let onSelect: (Int) -> Void
     @State private var searchText = ""
 
     private var filtered: [EsmaName] {
@@ -243,8 +239,7 @@ struct EsmaulHusnaListView: View {
         NavigationStack {
             List(filtered) { esma in
                 Button {
-                    selectedIndex = esma.id - 1
-                    esmaCount = 0
+                    onSelect(esma.id - 1)
                     dismiss()
                 } label: {
                     HStack(spacing: 12) {

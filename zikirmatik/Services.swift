@@ -66,12 +66,9 @@ enum DailyStats {
         return stat
     }
 
-    /// Bugünün kaydını döndürür; elde tutulan kayıt hâlâ bugüne aitse yeniden sorgulamaz.
-    static func today(reusing cached: DailyStat?, in context: ModelContext) -> DailyStat {
-        if let cached, Calendar.current.isDateInToday(cached.day) {
-            return cached
-        }
-        return today(in: context)
+    static func add(_ delta: Int, in context: ModelContext) {
+        let stat = today(in: context)
+        stat.count = max(0, stat.count + delta)
     }
 
     /// Bugünden (ya da bugün henüz sıfırsa dünden) geriye doğru kesintisiz zikir çekilen gün sayısı.
@@ -88,6 +85,26 @@ enum DailyStats {
             day = calendar.date(byAdding: .day, value: -1, to: day)!
         }
         return streak
+    }
+}
+
+// MARK: - Verileri silme
+
+enum AppData {
+    /// Kayıtları, eklenen zikirleri ve sayaçları siler; ayarlara dokunmaz.
+    static func clear(in context: ModelContext, defaults: UserDefaults = .standard) throws {
+        for record in try context.fetch(FetchDescriptor<DhikrRecord>()) { context.delete(record) }
+        for stat in try context.fetch(FetchDescriptor<DailyStat>()) { context.delete(stat) }
+        for custom in try context.fetch(FetchDescriptor<CustomDhikr>()) { context.delete(custom) }
+        try context.save()
+
+        for key in ["count", "completedRounds", "target", "esmaCount", "tesbihatStep", "tesbihatCount", "tesbihatCompleted"] {
+            defaults.set(0, forKey: key)
+        }
+        defaults.set(false, forKey: "tesbihatSkipped")
+        defaults.set(DhikrLibrary.defaultKey, forKey: "selectedDhikrKey")
+        defaults.removeObject(forKey: DhikrProgress.storageKey)
+        defaults.removeObject(forKey: EsmaSession.storageKey)
     }
 }
 

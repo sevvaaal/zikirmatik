@@ -8,8 +8,8 @@ struct TesbihatView: View {
     @AppStorage("tesbihatStep") private var step = 0
     @AppStorage("tesbihatCount") private var count = 0
     @AppStorage("tesbihatCompleted") private var completedSessions = 0
+    @AppStorage("tesbihatSkipped") private var hasSkipped = false
 
-    @State private var todayStat: DailyStat?
     /// Son tamamlanan turun kaydı; tur geri alınırsa Geçmiş'ten silinir.
     @State private var lastRecord: DhikrRecord?
     @State private var isRestartPresented = false
@@ -17,7 +17,17 @@ struct TesbihatView: View {
     @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 34
 
     private var steps: [TesbihatStep] { Tesbihat.steps }
-    private var isFinished: Bool { step >= steps.count }
+    private var isFinished: Bool { session.isFinished }
+    /// Tesbihatın durumu; kuralları Counting.swift'te.
+    private var session: TesbihatSession {
+        get { TesbihatSession(step: step, count: count, completed: completedSessions, hasSkipped: hasSkipped) }
+        nonmutating set {
+            step = newValue.step
+            count = newValue.count
+            completedSessions = newValue.completed
+            hasSkipped = newValue.hasSkipped
+        }
+    }
     private var current: TesbihatStep { steps[min(max(step, 0), steps.count - 1)] }
 
     var body: some View {
@@ -66,7 +76,7 @@ struct TesbihatView: View {
                 Text("Namaz Tesbihatı")
                     .font(.serif(.title2, .semibold))
                     .foregroundStyle(palette.ink)
-                Text(isFinished ? "Tamamlandı" : "Adım \(step + 1) / \(steps.count)")
+                Text(isFinished ? (hasSkipped ? "Bitti" : "Tamamlandı") : "Adım \(step + 1) / \(steps.count)")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(palette.muted)
             }
@@ -98,7 +108,7 @@ struct TesbihatView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(isFinished ? "Tesbihat tamamlandı" : "Adım \(step + 1) / \(steps.count)")
+        .accessibilityLabel(isFinished ? (hasSkipped ? "Tesbihat bitti, atlanan adım var" : "Tesbihat tamamlandı") : "Adım \(step + 1) / \(steps.count)")
     }
 
     private var title: some View {
@@ -183,17 +193,22 @@ struct TesbihatView: View {
     private var finished: some View {
         VStack(spacing: 18) {
             Spacer()
-            Image(systemName: "checkmark.seal.fill")
+            Image(systemName: hasSkipped ? "forward.end.circle" : "checkmark.seal.fill")
                 .font(.system(size: 56))
                 .foregroundStyle(palette.accent)
-            Text("Tesbihat tamamlandı")
+            Text(hasSkipped ? "Tesbihat bitti" : "Tesbihat tamamlandı")
                 .font(.serif(.title, .semibold))
                 .foregroundStyle(palette.ink)
             Text("Allah kabul etsin.")
                 .font(.serif(.body, .regular))
                 .italic()
                 .foregroundStyle(palette.muted)
-            if completedSessions > 1 {
+            if hasSkipped {
+                Text("Atladığın adımlar olduğu için tamamlanan tesbihatlara eklenmedi.")
+                    .font(.subheadline)
+                    .foregroundStyle(palette.muted)
+                    .multilineTextAlignment(.center)
+            } else if completedSessions > 1 {
                 Text("Toplam \(completedSessions) tesbihat")
                     .font(.caption)
                     .foregroundStyle(palette.muted)
@@ -214,16 +229,12 @@ struct TesbihatView: View {
     // MARK: - İşlemler
 
     private func handleTap() {
-        guard !isFinished else { return }
-        if count >= current.target {
-            advance()
-            return
-        }
-        withAnimation(.snappy(duration: 0.2)) {
-            count += 1
-        }
-        bumpToday(1)
-        if count >= current.target {
+        var next = session
+        let result = next.tap()
+        withAnimation(.snappy(duration: 0.2)) { session = next }
+        guard result != .ignored else { return }
+        DailyStats.add(1, in: modelContext)
+        if result == .roundCompleted {
             completeStep()
         } else {
             Feedback.tap()
@@ -237,58 +248,30 @@ struct TesbihatView: View {
         lastRecord = record
         let finishedStep = step
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-            if step == finishedStep && count >= current.target {
-                advance()
-            }
-        }
-    }
-
-    private func advance() {
-        withAnimation(.snappy(duration: 0.3)) {
-            count = 0
-            step += 1
-        }
-        if step >= steps.count {
-            completedSessions += 1
+            guard step == finishedStep else { return }
+            withAnimation(.snappy(duration: 0.3)) { session.finishStep() }
         }
     }
 
     private func skipStep() {
-        guard !isFinished else { return }
-        withAnimation(.snappy(duration: 0.3)) {
-            count = 0
-            step += 1
-        }
-        if step >= steps.count {
-            completedSessions += 1
-        }
+        withAnimation(.snappy(duration: 0.3)) { session.skip() }
     }
 
     private func undo() {
         guard count > 0 else { return }
-        if count >= current.target, let record = lastRecord {
+        var next = session
+        if next.undo(), let record = lastRecord {
             // Dolan tur geri alınıyor; yeniden dolunca ikinci kez yazılmasın.
             modelContext.delete(record)
             lastRecord = nil
         }
-        withAnimation(.snappy(duration: 0.2)) {
-            count -= 1
-        }
-        bumpToday(-1)
+        withAnimation(.snappy(duration: 0.2)) { session = next }
+        DailyStats.add(-1, in: modelContext)
         Feedback.tap()
     }
 
     private func restart() {
-        withAnimation(.snappy(duration: 0.3)) {
-            count = 0
-            step = 0
-        }
-    }
-
-    private func bumpToday(_ delta: Int) {
-        let stat = DailyStats.today(reusing: todayStat, in: modelContext)
-        todayStat = stat
-        stat.count = max(0, stat.count + delta)
+        withAnimation(.snappy(duration: 0.3)) { session.restart() }
     }
 }
 
