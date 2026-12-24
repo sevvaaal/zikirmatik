@@ -9,6 +9,8 @@ struct EsmaulHusnaView: View {
     @AppStorage("esmaCount") private var esmaCount = 0
 
     @State private var todayStat: DailyStat?
+    /// Son tamamlanan turun kaydı; tur geri alınırsa Geçmiş'ten silinir.
+    @State private var lastRecord: DhikrRecord?
     @State private var isListPresented = false
     @ScaledMetric(relativeTo: .largeTitle) private var counterSize: CGFloat = 76
     @ScaledMetric(relativeTo: .largeTitle) private var arabicSize: CGFloat = 52
@@ -168,7 +170,9 @@ struct EsmaulHusnaView: View {
         bumpToday(1)
         if esmaCount >= current.zikirSayisi {
             Feedback.complete()
-            modelContext.insert(DhikrRecord(name: current.name, arabic: current.arabic, count: current.zikirSayisi))
+            let record = DhikrRecord(name: current.name, arabic: current.arabic, count: current.zikirSayisi)
+            modelContext.insert(record)
+            lastRecord = record
             let finishedIndex = index
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                 if index == finishedIndex && esmaCount >= current.zikirSayisi {
@@ -182,6 +186,11 @@ struct EsmaulHusnaView: View {
 
     private func undo() {
         guard esmaCount > 0 else { return }
+        if esmaCount >= current.zikirSayisi, let record = lastRecord {
+            // Dolan tur geri alınıyor; yeniden dolunca ikinci kez yazılmasın.
+            modelContext.delete(record)
+            lastRecord = nil
+        }
         withAnimation(.snappy(duration: 0.2)) {
             esmaCount -= 1
         }

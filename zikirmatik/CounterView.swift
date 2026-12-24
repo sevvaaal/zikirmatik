@@ -14,6 +14,8 @@ struct CounterView: View {
     @AppStorage("isCountdown") private var isCountdown = false
 
     @State private var todayStat: DailyStat?
+    /// Son tamamlanan turun kaydı; tur geri alınırsa Geçmiş'ten silinir.
+    @State private var lastRecord: DhikrRecord?
     @State private var isPickerPresented = false
     @State private var isTargetPromptPresented = false
     @State private var targetInput = ""
@@ -278,7 +280,9 @@ struct CounterView: View {
     private func completeRound() {
         Feedback.complete()
         rounds += 1
-        modelContext.insert(DhikrRecord(name: dhikr.name, arabic: dhikr.arabic, count: target))
+        let record = DhikrRecord(name: dhikr.name, arabic: dhikr.arabic, count: target)
+        modelContext.insert(record)
+        lastRecord = record
         // Dolu halka kısa süre görünsün, sonra yeni tura sıfırlansın.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
             if count >= target {
@@ -291,6 +295,12 @@ struct CounterView: View {
 
     private func undo() {
         guard count > 0 else { return }
+        if !isInfinite, count >= target, let record = lastRecord {
+            // Dolan tur geri alınıyor; yeniden dolunca ikinci kez yazılmasın.
+            modelContext.delete(record)
+            lastRecord = nil
+            rounds = max(0, rounds - 1)
+        }
         withAnimation(.snappy(duration: 0.2)) {
             count -= 1
         }

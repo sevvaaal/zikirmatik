@@ -10,6 +10,8 @@ struct TesbihatView: View {
     @AppStorage("tesbihatCompleted") private var completedSessions = 0
 
     @State private var todayStat: DailyStat?
+    /// Son tamamlanan turun kaydı; tur geri alınırsa Geçmiş'ten silinir.
+    @State private var lastRecord: DhikrRecord?
     @State private var isRestartPresented = false
     @ScaledMetric(relativeTo: .largeTitle) private var counterSize: CGFloat = 84
     @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 34
@@ -226,7 +228,9 @@ struct TesbihatView: View {
 
     private func completeStep() {
         Feedback.complete()
-        modelContext.insert(DhikrRecord(name: current.name, arabic: current.arabic, count: current.target))
+        let record = DhikrRecord(name: current.name, arabic: current.arabic, count: current.target)
+        modelContext.insert(record)
+        lastRecord = record
         let finishedStep = step
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
             if step == finishedStep && count >= current.target {
@@ -258,6 +262,11 @@ struct TesbihatView: View {
 
     private func undo() {
         guard count > 0 else { return }
+        if count >= current.target, let record = lastRecord {
+            // Dolan tur geri alınıyor; yeniden dolunca ikinci kez yazılmasın.
+            modelContext.delete(record)
+            lastRecord = nil
+        }
         withAnimation(.snappy(duration: 0.2)) {
             count -= 1
         }
