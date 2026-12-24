@@ -15,10 +15,10 @@ Zikirlerini sayar, namaz tesbihatını adım adım yaptırır, her günün kayd�
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/zikir.png" alt="Zikir sayacı: 33 tanelik halkada 21. zikir"></td>
-    <td><img src="docs/screenshots/tesbihat.png" alt="Namaz tesbihatı: ikinci adım, Elhamdülillah"></td>
-    <td><img src="docs/screenshots/esma.png" alt="Esmâ-ül Hüsnâ: El-Vehhâb"></td>
-    <td><img src="docs/screenshots/gecmis.png" alt="Geçmiş: günlük hedef, seri ve son 7 gün grafiği"></td>
+    <td width="25%"><img width="200" src="docs/screenshots/zikir.png" alt="Zikir sayacı: 33 tanelik halkada 21. zikir"></td>
+    <td width="25%"><img width="200" src="docs/screenshots/tesbihat.png" alt="Namaz tesbihatı: ikinci adım, Elhamdülillah"></td>
+    <td width="25%"><img width="200" src="docs/screenshots/esma.png" alt="Esmâ-ül Hüsnâ: El-Vehhâb"></td>
+    <td width="25%"><img width="200" src="docs/screenshots/gecmis.png" alt="Geçmiş: günlük hedef, seri ve son 7 gün grafiği"></td>
   </tr>
   <tr>
     <td align="center"><b>Zikir</b></td>
