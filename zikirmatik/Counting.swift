@@ -70,42 +70,66 @@ extension DhikrProgress {
 // MARK: - Namaz tesbihatı
 
 struct TesbihatSession: Equatable {
+    static let storageKey = "tesbihatProgress"
+    /// Bu kadar aradan sonra yarım tesbihat büyük ihtimalle önceki vakte aittir.
+    static let staleAfter: TimeInterval = 60 * 60
+
+    /// Adımlar arasında gidip gelince kaybolmaması gerekenler.
+    struct Progress: Codable, Equatable {
+        /// Dolan adımlar.
+        var done: Set<Int> = []
+        /// Yarım bırakılan adımların sayısı.
+        var partial: [Int: Int] = [:]
+    }
+
+    enum Resume { case keep, ask, restart }
+
     var step = 0
     var count = 0
     /// Hiçbir adımı atlanmadan bitirilen tesbihat sayısı.
     var completed = 0
-    var hasSkipped = false
+    var progress = Progress()
     var targets = Tesbihat.steps.map(\.target)
 
     var isFinished: Bool { step >= targets.count }
+    var hasSkipped: Bool { (0..<min(step, targets.count)).contains { !progress.done.contains($0) } }
+    /// Tamamlanmış tesbihata geri dönülmez; ikinci kez sayılmasın.
+    var canGoBack: Bool { step > 0 && (!isFinished || hasSkipped) }
     private var isStepFull: Bool { !isFinished && count >= targets[step] }
 
     mutating func tap() -> TapResult {
         guard !isFinished else { return .ignored }
         if isStepFull {
-            advance()
+            move(to: step + 1)
             // Hızlı çekerken gelen fazla dokunuş yeni adıma sayılır. Tehlil gibi tek seferlik
             // adımda sayılmaz; yoksa okunmadan tamamlanmış olur.
             guard !isFinished, targets[step] > 1 else { return .ignored }
         }
         count += 1
-        return isStepFull ? .roundCompleted : .counted
+        guard isStepFull else { return .counted }
+        progress.done.insert(step)
+        return .roundCompleted
     }
 
     /// Dolan adımdan sonrakine geçer.
     mutating func finishStep() {
-        if isStepFull { advance() }
+        if isStepFull { move(to: step + 1) }
     }
 
     mutating func skip() {
         guard !isFinished else { return }
-        if !isStepFull { hasSkipped = true }
-        advance()
+        move(to: step + 1)
+    }
+
+    mutating func back() {
+        guard canGoBack else { return }
+        move(to: step - 1)
     }
 
     mutating func undo() -> Bool {
         guard !isFinished, count > 0 else { return false }
         let reopensStep = isStepFull
+        if reopensStep { progress.done.remove(step) }
         count -= 1
         return reopensStep
     }
@@ -113,13 +137,29 @@ struct TesbihatSession: Equatable {
     mutating func restart() {
         step = 0
         count = 0
-        hasSkipped = false
+        progress = Progress()
     }
 
-    private mutating func advance() {
-        count = 0
-        step += 1
+    /// Uzun aradan sonra dönülünce: yarım kaldıysa sorulur, bitmişse baştan başlar.
+    func resume(after elapsed: TimeInterval) -> Resume {
+        guard elapsed > Self.staleAfter, step > 0 || count > 0 else { return .keep }
+        return isFinished ? .restart : .ask
+    }
+
+    private mutating func move(to newStep: Int) {
+        if !isFinished { progress.partial[step] = count > 0 && !isStepFull ? count : nil }
+        step = newStep
+        count = progress.partial.removeValue(forKey: newStep) ?? 0
         if isFinished && !hasSkipped { completed += 1 }
+    }
+
+    static func decode(_ data: Data, step: Int) -> Progress {
+        // Eski sürümde bu bilgi yoktu; geçilen adımlar yapılmış sayılır.
+        (try? JSONDecoder().decode(Progress.self, from: data)) ?? Progress(done: Set(0..<max(step, 0)))
+    }
+
+    static func encode(_ progress: Progress) -> Data {
+        (try? JSONEncoder().encode(progress)) ?? Data()
     }
 }
 

@@ -18,17 +18,34 @@ struct zikirmatikApp: App {
         WindowGroup {
             RootView()
         }
-        .modelContainer(for: [DhikrRecord.self, CustomDhikr.self, DailyStat.self])
+        .modelContainer(for: [DhikrRecord.self, CustomDhikr.self, DailyStat.self, LongGoal.self])
+    }
+}
+
+private struct TodayKey: EnvironmentKey {
+    static let defaultValue = AppDay.key()
+}
+
+extension EnvironmentValues {
+    /// Bugünün gün numarası. Gün dönünce değişir ve açık ekranlar kendiliğinden yenilenir.
+    var today: Int {
+        get { self[TodayKey.self] }
+        set { self[TodayKey.self] = newValue }
     }
 }
 
 struct RootView: View {
+    @Environment(\.modelContext) private var modelContext
     @AppStorage(SettingsKey.theme) private var themeRaw = AppTheme.zumrut.rawValue
     @AppStorage(SettingsKey.keepAwake) private var keepAwake = true
+    @AppStorage(SettingsKey.skyBackground) private var skyBackground = true
+    @AppStorage(SettingsKey.dayStartHour) private var dayStartHour = 0
     @AppStorage("selectedTab") private var selectedTab = 0
     @AppStorage("hasSeenGuide") private var hasSeenGuide = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var isGuidePresented = false
+    /// Dakikada bir yenilenir; gün dönümü ve gökyüzü buna bakar.
+    @State private var now = Date.now
 
     private var palette: Palette { (AppTheme(rawValue: themeRaw) ?? .zumrut).palette }
 
@@ -43,17 +60,32 @@ struct RootView: View {
         .tint(palette.primary)
         .environment(\.palette, palette)
         .environment(\.locale, appLocale)
+        .environment(\.today, AppDay.key(for: now, startHour: dayStartHour))
+        .environment(\.skyMoment, skyBackground ? SkyMoment(now) : nil)
         .fullScreenCover(isPresented: $isGuidePresented, onDismiss: { hasSeenGuide = true }) {
             GuideView()
                 .environment(\.palette, palette)
         }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                now = .now
+                let untilNextMinute = 60 - now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 60)
+                try? await Task.sleep(for: .seconds(untilNextMinute + 0.05))
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            now = .now
+        }
         .onAppear {
+            DailyStats.migrate(in: modelContext)
             applyIdleTimer()
             if !hasSeenGuide {
                 isGuidePresented = true
             }
         }
         .onChange(of: keepAwake) { _, _ in applyIdleTimer() }
+        .onChange(of: selectedTab) { _, _ in applyIdleTimer() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { applyIdleTimer() }
         }
@@ -61,6 +93,7 @@ struct RootView: View {
 
     private func tab(_ view: some View, _ title: String, _ icon: String, _ index: Int) -> some View {
         view
+            .environment(\.palette, skyBackground && index < 3 ? palette.onSky : palette)
             .toolbarBackground(palette.surface, for: .tabBar)
             .toolbarBackground(.visible, for: .tabBar)
             .tabItem { Label(title, systemImage: icon) }
@@ -68,6 +101,7 @@ struct RootView: View {
     }
 
     private func applyIdleTimer() {
-        UIApplication.shared.isIdleTimerDisabled = keepAwake
+        // Yalnız sayaç sekmelerinde; Geçmiş ve Ayarlar açıkken pil harcamasın.
+        UIApplication.shared.isIdleTimerDisabled = keepAwake && selectedTab < 3
     }
 }

@@ -16,6 +16,13 @@ enum SettingsKey {
     static let dailyGoal = "dailyGoal"
     static let reminderEnabled = "reminderEnabled"
     static let reminderMinutes = "reminderMinutes"
+    static let dayStartHour = "dayStartHour"
+    static let skyBackground = "skyBackground"
+
+    static let all = [
+        theme, haptics, completionSound, tapSound, keepAwake, dailyGoal,
+        reminderEnabled, reminderMinutes, dayStartHour, skyBackground, "isCountdown",
+    ]
 
     static let defaults: [String: Any] = [
         haptics: true,
@@ -25,6 +32,8 @@ enum SettingsKey {
         dailyGoal: 100,
         reminderEnabled: false,
         reminderMinutes: 21 * 60,
+        dayStartHour: 0,
+        skyBackground: true,
     ]
 }
 
@@ -34,6 +43,8 @@ enum Feedback {
     private static let light = UIImpactFeedbackGenerator(style: .light)
     private static let heavy = UIImpactFeedbackGenerator(style: .heavy)
     private static let defaults = UserDefaults.standard
+    /// Cami modunda ses hiç çıkmaz.
+    static var isQuiet = false
 
     static func prepare() {
         light.prepare()
@@ -42,69 +53,117 @@ enum Feedback {
 
     static func tap() {
         if defaults.bool(forKey: SettingsKey.haptics) { light.impactOccurred() }
-        if defaults.bool(forKey: SettingsKey.tapSound) { AudioServicesPlaySystemSound(1104) }
+        if !isQuiet && defaults.bool(forKey: SettingsKey.tapSound) { AudioServicesPlaySystemSound(1104) }
     }
 
     static func complete() {
-        if defaults.bool(forKey: SettingsKey.haptics) { heavy.impactOccurred() }
-        if defaults.bool(forKey: SettingsKey.completionSound) { AudioServicesPlaySystemSound(1057) }
+        if defaults.bool(forKey: SettingsKey.haptics) {
+            heavy.impactOccurred()
+            if isQuiet {
+                // Ekrana bakmadan da turun bittiği anlaşılsın: üç güçlü titreşim.
+                for pulse in 1...2 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.18 * Double(pulse)) { heavy.impactOccurred() }
+                }
+            }
+        }
+        if !isQuiet && defaults.bool(forKey: SettingsKey.completionSound) { AudioServicesPlaySystemSound(1057) }
     }
 }
 
 // MARK: - Günlük istatistik
 
 enum DailyStats {
-    static func today(in context: ModelContext) -> DailyStat {
-        let day = Calendar.current.startOfDay(for: .now)
-        var descriptor = FetchDescriptor<DailyStat>(predicate: #Predicate { $0.day == day })
+    static func stat(for key: Int, in context: ModelContext) -> DailyStat {
+        var descriptor = FetchDescriptor<DailyStat>(predicate: #Predicate { $0.dayKey == key })
         descriptor.fetchLimit = 1
         if let existing = try? context.fetch(descriptor).first {
             return existing
         }
-        let stat = DailyStat(day: day)
+        let stat = DailyStat(dayKey: key)
         context.insert(stat)
         return stat
     }
 
-    static func add(_ delta: Int, in context: ModelContext) {
-        let stat = today(in: context)
+    static func add(_ delta: Int, on key: Int = AppDay.key(), in context: ModelContext) {
+        let stat = stat(for: key, in: context)
         stat.count = max(0, stat.count + delta)
     }
 
+    static func count(on key: Int, in stats: [DailyStat]) -> Int {
+        stats.first { $0.dayKey == key }?.count ?? 0
+    }
+
     /// Bugünden (ya da bugün henüz sıfırsa dünden) geriye doğru kesintisiz zikir çekilen gün sayısı.
-    static func streak(_ stats: [DailyStat]) -> Int {
-        let calendar = Calendar.current
-        let active = Set(stats.filter { $0.count > 0 }.map { calendar.startOfDay(for: $0.day) })
-        var day = calendar.startOfDay(for: .now)
-        if !active.contains(day) {
-            day = calendar.date(byAdding: .day, value: -1, to: day)!
-        }
+    static func streak(_ stats: [DailyStat], today: Int) -> Int {
+        let active = Set(stats.filter { $0.count > 0 }.map(\.dayKey))
+        var day = active.contains(today) ? today : AppDay.shift(today, by: -1)
         var streak = 0
         while active.contains(day) {
             streak += 1
-            day = calendar.date(byAdding: .day, value: -1, to: day)!
+            day = AppDay.shift(day, by: -1)
         }
         return streak
+    }
+
+    /// Eski kayıtlara gün numarası verir, aynı güne düşenleri birleştirir.
+    static func migrate(in context: ModelContext) {
+        let legacy = (try? context.fetch(FetchDescriptor<DailyStat>(predicate: #Predicate { $0.dayKey == 0 }))) ?? []
+        guard !legacy.isEmpty else { return }
+        for stat in legacy {
+            // Gece yarısı yerine öğleye bakılırsa, aradaki saat dilimi farkı günü kaydırmaz.
+            stat.dayKey = AppDay.key(for: stat.day.addingTimeInterval(12 * 3600), startHour: 0)
+        }
+        let all = (try? context.fetch(FetchDescriptor<DailyStat>())) ?? []
+        for (_, sameDay) in Dictionary(grouping: all, by: \.dayKey) where sameDay.count > 1 {
+            sameDay[0].count = sameDay.reduce(0) { $0 + $1.count }
+            sameDay.dropFirst().forEach { context.delete($0) }
+        }
+        try? context.save()
+    }
+}
+
+// MARK: - Uzun vadeli hedefler
+
+enum LongGoals {
+    /// Zikir sekmesinde çekilenleri, o zikre konmuş hedeflere ekler.
+    static func add(_ delta: Int, for dhikrKey: String, in context: ModelContext) {
+        let goals = (try? context.fetch(FetchDescriptor<LongGoal>(predicate: #Predicate { $0.dhikrKey == dhikrKey }))) ?? []
+        for goal in goals { goal.done = max(0, goal.done + delta) }
+    }
+
+    /// Silinen elle kaydı, o gün başlamış olan hedeflerden geri çeker.
+    static func withdraw(_ amount: Int, named name: String, on day: Int, in context: ModelContext) {
+        let goals = (try? context.fetch(FetchDescriptor<LongGoal>(predicate: #Predicate { $0.name == name && $0.startKey <= day }))) ?? []
+        for goal in goals { goal.done = max(0, goal.done - amount) }
     }
 }
 
 // MARK: - Verileri silme
 
 enum AppData {
-    /// Kayıtları, eklenen zikirleri ve sayaçları siler; ayarlara dokunmaz.
+    /// Üç sayacın UserDefaults'ta duran durumu.
+    static let counterKeys = [
+        "count", "completedRounds", "target", "selectedDhikrKey", DhikrProgress.storageKey,
+        "esmaIndex", "esmaCount", EsmaSession.storageKey,
+        "tesbihatStep", "tesbihatCount", "tesbihatCompleted", TesbihatSession.storageKey, "tesbihatLastTap",
+    ]
+
+    /// Kayıtları, eklenen zikirleri, hedefleri ve sayaçları siler; ayarlara dokunmaz.
     static func clear(in context: ModelContext, defaults: UserDefaults = .standard) throws {
+        try deleteModels(in: context)
+        try context.save()
+        resetCounters(defaults)
+    }
+
+    static func deleteModels(in context: ModelContext) throws {
         for record in try context.fetch(FetchDescriptor<DhikrRecord>()) { context.delete(record) }
         for stat in try context.fetch(FetchDescriptor<DailyStat>()) { context.delete(stat) }
         for custom in try context.fetch(FetchDescriptor<CustomDhikr>()) { context.delete(custom) }
-        try context.save()
+        for goal in try context.fetch(FetchDescriptor<LongGoal>()) { context.delete(goal) }
+    }
 
-        for key in ["count", "completedRounds", "target", "esmaCount", "tesbihatStep", "tesbihatCount", "tesbihatCompleted"] {
-            defaults.set(0, forKey: key)
-        }
-        defaults.set(false, forKey: "tesbihatSkipped")
-        defaults.set(DhikrLibrary.defaultKey, forKey: "selectedDhikrKey")
-        defaults.removeObject(forKey: DhikrProgress.storageKey)
-        defaults.removeObject(forKey: EsmaSession.storageKey)
+    static func resetCounters(_ defaults: UserDefaults) {
+        counterKeys.forEach { defaults.removeObject(forKey: $0) }
     }
 }
 
@@ -134,6 +193,11 @@ enum Reminder {
         let request = UNNotificationRequest(identifier: identifier, content: content, trigger: trigger)
         try? await center.add(request)
         return true
+    }
+
+    /// Hatırlatıcı açıkken iOS'tan izin kapatıldıysa true.
+    static func isBlocked() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
 
     static func cancel() {

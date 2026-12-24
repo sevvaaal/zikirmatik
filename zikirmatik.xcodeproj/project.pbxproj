@@ -138,10 +138,10 @@
 				};
 			};
 			buildConfigurationList = 5AD17F813027AF6A00EFDF35 /* Build configuration list for PBXProject "zikirmatik" */;
-			developmentRegion = en;
+			developmentRegion = tr;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				en,
+				tr,
 				Base,
 			);
 			mainGroup = 5AD17F7D3027AF6A00EFDF35;

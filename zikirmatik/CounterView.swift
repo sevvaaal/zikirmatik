@@ -4,8 +4,9 @@ import SwiftData
 struct CounterView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.palette) private var palette
+    @Environment(\.today) private var today
     @Query(sort: \CustomDhikr.createdAt) private var customs: [CustomDhikr]
-    @Query(sort: \DailyStat.day, order: .reverse) private var stats: [DailyStat]
+    @Query(sort: \DailyStat.dayKey, order: .reverse) private var stats: [DailyStat]
 
     @AppStorage("count") private var count = 0
     @AppStorage("completedRounds") private var rounds = 0
@@ -21,6 +22,9 @@ struct CounterView: View {
     @State private var isTargetPromptPresented = false
     @State private var targetInput = ""
     @State private var isResetPresented = false
+    @State private var isManualPresented = false
+    @State private var manualInput = ""
+    @State private var isQuiet = false
     @ScaledMetric(relativeTo: .largeTitle) private var counterSize: CGFloat = 84
     @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 38
 
@@ -52,15 +56,11 @@ struct CounterView: View {
         all[selectedKey] = current
         return all
     }
-    private var todayCount: Int {
-        guard let first = stats.first, Calendar.current.isDateInToday(first.day) else { return 0 }
-        return first.count
-    }
+    private var todayCount: Int { DailyStats.count(on: today, in: stats) }
 
     var body: some View {
         ZStack {
-            palette.background.ignoresSafeArea()
-            PatternBackground()
+            SkyBackground()
 
             VStack(spacing: 0) {
                 header
@@ -97,6 +97,19 @@ struct CounterView: View {
             }
             Button("İptal", role: .cancel) {}
         }
+        .alert("Elle ekle", isPresented: $isManualPresented) {
+            TextField("Sayı", text: $manualInput)
+                .keyboardType(.numberPad)
+            Button("Ekle") {
+                if let value = Int(manualInput), (1...100_000).contains(value) { addManually(value) }
+            }
+            Button("İptal", role: .cancel) {}
+        } message: {
+            Text("Başka yerde çektiğin \(dhikr.name) sayısını yaz. Bugüne ve Geçmiş'e eklenir, sayaç değişmez.")
+        }
+        .fullScreenCover(isPresented: $isQuiet) {
+            QuietModeView(title: dhikr.name, count: count, target: target, onTap: handleTap, onUndo: undo)
+        }
         .confirmationDialog(isInfinite ? "Sayaç sıfırlansın mı? Çekilen \(count) zikir Geçmiş'e kaydedilir." : "Sayaç ve tur sayısı sıfırlansın mı?", isPresented: $isResetPresented, titleVisibility: .visible) {
             Button("Sıfırla", role: .destructive) { reset() }
             Button("Vazgeç", role: .cancel) {}
@@ -122,6 +135,8 @@ struct CounterView: View {
             .accessibilityLabel("Zikir seç, seçili: \(dhikr.name)")
 
             Spacer()
+
+            QuietModeButton(isPresented: $isQuiet)
 
             Menu {
                 Button {
@@ -225,7 +240,7 @@ struct CounterView: View {
         .onTapGesture { handleTap() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Zikir çek")
-        .accessibilityValue("\(displayed)")
+        .accessibilityValue(isInfinite ? "\(count), sınırsız" : (isCountdown ? "\(displayed) kaldı, hedef \(target)" : "\(count), hedef \(target)"))
         .accessibilityAddTraits(.isButton)
     }
 
@@ -261,6 +276,12 @@ struct CounterView: View {
                         Label(isCountdown ? "İleri say" : "Geri say", systemImage: isCountdown ? "arrow.up" : "arrow.down")
                     }
                 }
+                Button {
+                    manualInput = ""
+                    isManualPresented = true
+                } label: {
+                    Label("Elle ekle…", systemImage: "plus")
+                }
                 Button(role: .destructive) {
                     isResetPresented = true
                 } label: {
@@ -281,7 +302,7 @@ struct CounterView: View {
         var next = session
         let result = next.tap()
         withAnimation(.snappy(duration: 0.2)) { session = next }
-        DailyStats.add(1, in: modelContext)
+        tally(1)
         switch result {
         case .roundCompleted:
             Feedback.complete()
@@ -292,6 +313,18 @@ struct CounterView: View {
         case .counted, .ignored:
             Feedback.tap()
         }
+    }
+
+    /// Günün toplamına ve bu zikre konmuş uzun vadeli hedeflere yazar.
+    private func tally(_ delta: Int) {
+        DailyStats.add(delta, in: modelContext)
+        LongGoals.add(delta, for: dhikr.id, in: modelContext)
+    }
+
+    private func addManually(_ amount: Int) {
+        saveRecord(amount, of: dhikr)?.isManual = true
+        tally(amount)
+        Feedback.complete()
     }
 
     /// Dolu halka kısa süre görünsün, sonra yeni tura sıfırlansın.
@@ -321,7 +354,7 @@ struct CounterView: View {
             lastRecord = nil
         }
         withAnimation(.snappy(duration: 0.2)) { session = next }
-        DailyStats.add(-1, in: modelContext)
+        tally(-1)
         Feedback.tap()
     }
 
@@ -381,5 +414,5 @@ struct CounterView: View {
 
 #Preview {
     CounterView()
-        .modelContainer(for: [DhikrRecord.self, CustomDhikr.self, DailyStat.self], inMemory: true)
+        .modelContainer(for: [DhikrRecord.self, CustomDhikr.self, DailyStat.self, LongGoal.self], inMemory: true)
 }

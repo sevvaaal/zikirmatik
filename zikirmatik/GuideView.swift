@@ -22,7 +22,8 @@ struct GuideView: View {
             "Halkanın olduğu geniş alana dokun; her dokunuş bir tane doldurur.",
             "Sol üstteki isimden zikri, sağ üstteki düğmeden hedefi seç: ∞ sınırsız, 33, 99, 100 ya da kendi sayın.",
             "Başka zikre geçersen sayın kaybolmaz; döndüğünde kaldığın yerden sürer.",
-            "Yanlış dokunuşu \"Geri al\" siler. Sağ alttaki ⋯ menüsünden geri sayım ve sıfırlama.",
+            "Yanlış dokunuşu \"Geri al\" siler. Sağ alttaki ⋯ menüsünden geri sayım, sıfırlama ve elle ekleme.",
+            "Ay düğmesi cami modunu açar: ses çıkmaz, ekran kararır, her yere dokunarak sayarsın.",
         ]),
         Page(id: 2, icon: "plus.circle.fill", title: "Kendi zikrin", lines: [
             "Zikir listesinin altındaki \"Yeni zikir ekle\" ile istediğin zikri kaydet.",
@@ -32,7 +33,7 @@ struct GuideView: View {
         Page(id: 3, icon: "list.number", title: "Namaz tesbihatı", lines: [
             "33 Sübhanallah, 33 Elhamdülillah, 33 Allahu Ekber ve tehlil sırayla gelir.",
             "Her adım dolunca kendiliğinden sonrakine geçer; üstteki çubuklar nerede olduğunu gösterir.",
-            "Yarım kalırsa kaldığın yerden devam edersin.",
+            "Yarım kalırsa kaldığın yerden devam edersin; uzun ara verdiysen önce sorar.",
         ]),
         Page(id: 4, icon: "book.closed.fill", title: "Esmâ-ül Hüsnâ", lines: [
             "Allah'ın 99 ismi, her birinin anlamı ve zikir sayısıyla.",
@@ -42,7 +43,8 @@ struct GuideView: View {
         Page(id: 5, icon: "chart.bar.fill", title: "Geçmiş ve hedef", lines: [
             "Her dokunuş günün toplamına yazılır; tamamlanan turlar ayrıca listelenir.",
             "Günlük hedefini Ayarlar'dan belirle; halka o güne göre dolar, seri kesintisiz günleri sayar.",
-            "Ayarlar'dan tema, ses, titreşim ve günlük hatırlatıcıyı da düzenleyebilirsin.",
+            "\"Hedef ekle\" ile 40 günde 10.000 salavat gibi uzun bir hedef koyabilirsin.",
+            "Ayarlar'dan yedek alabilir; tema, ses, titreşim ve günlük hatırlatıcıyı düzenleyebilirsin.",
         ]),
     ]
 
@@ -105,6 +107,16 @@ struct GuideView: View {
     }
 
     private func pageView(_ item: Page) -> some View {
+        GeometryReader { geo in
+            ScrollView {
+                pageContent(item)
+                    .frame(minHeight: geo.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    private func pageContent(_ item: Page) -> some View {
         VStack(spacing: 22) {
             Spacer(minLength: 0)
 

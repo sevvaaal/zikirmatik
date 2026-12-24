@@ -109,3 +109,13 @@ let esmaulHusnaList: [EsmaName] = [
     EsmaName(id: 98, name: "Er-Reşîd", arabic: "الرَّشِيد", meaning: "Doğru yolu gösteren", zikirSayisi: 514),
     EsmaName(id: 99, name: "Es-Sabûr", arabic: "الصَّبُور", meaning: "Cezada acele etmeyen, çok sabırlı olan", zikirSayisi: 298)
 ]
+
+extension String {
+    /// Aramada "kabid" yazınca "El-Kâbıd" bulunsun: büyük-küçük harf, şapka, ı/i ve kesme farkı silinir.
+    var searchFolded: String {
+        lowercased(with: appLocale)
+            .replacingOccurrences(of: "ı", with: "i")
+            .folding(options: .diacriticInsensitive, locale: nil)
+            .filter { $0.isLetter || $0.isNumber || $0.isWhitespace }
+    }
+}

@@ -4,36 +4,41 @@ import SwiftData
 struct TesbihatView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.palette) private var palette
+    @Environment(\.scenePhase) private var scenePhase
 
     @AppStorage("tesbihatStep") private var step = 0
     @AppStorage("tesbihatCount") private var count = 0
     @AppStorage("tesbihatCompleted") private var completedSessions = 0
-    @AppStorage("tesbihatSkipped") private var hasSkipped = false
+    @AppStorage(TesbihatSession.storageKey) private var progressData = Data()
+    /// Son dokunuşun zamanı; uzun ara verildiyse eski vakitten kalma sayılır.
+    @AppStorage("tesbihatLastTap") private var lastTap = 0.0
 
     /// Son tamamlanan turun kaydı; tur geri alınırsa Geçmiş'ten silinir.
     @State private var lastRecord: DhikrRecord?
     @State private var isRestartPresented = false
+    @State private var isResumePresented = false
+    @State private var isQuiet = false
     @ScaledMetric(relativeTo: .largeTitle) private var counterSize: CGFloat = 84
     @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 34
 
     private var steps: [TesbihatStep] { Tesbihat.steps }
     private var isFinished: Bool { session.isFinished }
+    private var hasSkipped: Bool { session.hasSkipped }
     /// Tesbihatın durumu; kuralları Counting.swift'te.
     private var session: TesbihatSession {
-        get { TesbihatSession(step: step, count: count, completed: completedSessions, hasSkipped: hasSkipped) }
+        get { TesbihatSession(step: step, count: count, completed: completedSessions, progress: TesbihatSession.decode(progressData, step: step)) }
         nonmutating set {
             step = newValue.step
             count = newValue.count
             completedSessions = newValue.completed
-            hasSkipped = newValue.hasSkipped
+            progressData = TesbihatSession.encode(newValue.progress)
         }
     }
     private var current: TesbihatStep { steps[min(max(step, 0), steps.count - 1)] }
 
     var body: some View {
         ZStack {
-            palette.background.ignoresSafeArea()
-            PatternBackground()
+            SkyBackground()
 
             VStack(spacing: 0) {
                 header
@@ -65,7 +70,28 @@ struct TesbihatView: View {
             Button("Baştan başla", role: .destructive) { restart() }
             Button("Vazgeç", role: .cancel) {}
         }
-        .onAppear { Feedback.prepare() }
+        .confirmationDialog("Yarım kalan bir tesbihatın var", isPresented: $isResumePresented, titleVisibility: .visible) {
+            Button("Kaldığım yerden devam et") { lastTap = Date.now.timeIntervalSince1970 }
+            Button("Baştan başla") { restart() }
+        } message: {
+            Text("\(step + 1). adımda, \(count) / \(current.target) sayısında kalmışsın.")
+        }
+        .fullScreenCover(isPresented: $isQuiet) {
+            QuietModeView(
+                title: isFinished ? "Tesbihat bitti" : current.name,
+                count: isFinished ? 0 : count,
+                target: isFinished ? 0 : current.target,
+                onTap: handleTap,
+                onUndo: undo
+            )
+        }
+        .onAppear {
+            Feedback.prepare()
+            checkStaleSession()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { checkStaleSession() }
+        }
     }
 
     // MARK: - Parçalar
@@ -91,6 +117,9 @@ struct TesbihatView: View {
                 .buttonStyle(PillButtonStyle())
                 .accessibilityLabel("Baştan başla")
             }
+            if !isFinished {
+                QuietModeButton(isPresented: $isQuiet)
+            }
         }
     }
 
@@ -99,7 +128,7 @@ struct TesbihatView: View {
             ForEach(steps) { item in
                 VStack(spacing: 6) {
                     Capsule()
-                        .fill(item.id < step ? palette.primary : (item.id == step ? palette.accent : palette.line))
+                        .fill(session.progress.done.contains(item.id) ? palette.primary : (item.id == step ? palette.accent : palette.line))
                         .frame(height: 5)
                     Text(item.id == 3 ? "Tehlil" : "\(item.target)")
                         .font(.caption2)
@@ -165,19 +194,32 @@ struct TesbihatView: View {
         .onTapGesture { handleTap() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(current.name) çek")
-        .accessibilityValue("\(count)")
+        .accessibilityValue("\(count), hedef \(current.target)")
         .accessibilityAddTraits(.isButton)
     }
 
     private var controls: some View {
         HStack {
             Button {
+                goBack()
+            } label: {
+                Label("Önceki", systemImage: "chevron.left")
+            }
+            .buttonStyle(PillButtonStyle())
+            .disabled(!session.canGoBack)
+            .accessibilityLabel("Önceki adım")
+
+            Spacer()
+
+            Button {
                 undo()
             } label: {
-                Label("Geri al", systemImage: "arrow.uturn.backward")
+                Image(systemName: "arrow.uturn.backward")
+                    .frame(width: 20)
             }
             .buttonStyle(PillButtonStyle())
             .disabled(count == 0)
+            .accessibilityLabel("Geri al")
 
             Spacer()
 
@@ -214,6 +256,14 @@ struct TesbihatView: View {
                     .foregroundStyle(palette.muted)
             }
             Spacer()
+            if hasSkipped {
+                Button {
+                    goBack()
+                } label: {
+                    Label("Önceki adıma dön", systemImage: "chevron.left")
+                }
+                .buttonStyle(PillButtonStyle())
+            }
             Button {
                 restart()
             } label: {
@@ -232,6 +282,7 @@ struct TesbihatView: View {
         var next = session
         let result = next.tap()
         withAnimation(.snappy(duration: 0.2)) { session = next }
+        lastTap = Date.now.timeIntervalSince1970
         guard result != .ignored else { return }
         DailyStats.add(1, in: modelContext)
         if result == .roundCompleted {
@@ -254,7 +305,22 @@ struct TesbihatView: View {
     }
 
     private func skipStep() {
+        lastTap = Date.now.timeIntervalSince1970
         withAnimation(.snappy(duration: 0.3)) { session.skip() }
+    }
+
+    private func goBack() {
+        lastRecord = nil
+        withAnimation(.snappy(duration: 0.3)) { session.back() }
+    }
+
+    private func checkStaleSession() {
+        guard lastTap > 0, !isQuiet else { return }
+        switch session.resume(after: Date.now.timeIntervalSince1970 - lastTap) {
+        case .keep: break
+        case .ask: isResumePresented = true
+        case .restart: session.restart()
+        }
     }
 
     private func undo() {
@@ -277,5 +343,5 @@ struct TesbihatView: View {
 
 #Preview {
     TesbihatView()
-        .modelContainer(for: [DhikrRecord.self, DailyStat.self], inMemory: true)
+        .modelContainer(for: [DhikrRecord.self, DailyStat.self, LongGoal.self], inMemory: true)
 }

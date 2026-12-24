@@ -12,6 +12,7 @@ struct EsmaulHusnaView: View {
     /// Son tamamlanan turun kaydı; tur geri alınırsa Geçmiş'ten silinir.
     @State private var lastRecord: DhikrRecord?
     @State private var isListPresented = false
+    @State private var isQuiet = false
     @ScaledMetric(relativeTo: .largeTitle) private var counterSize: CGFloat = 76
     @ScaledMetric(relativeTo: .largeTitle) private var arabicSize: CGFloat = 52
 
@@ -34,8 +35,7 @@ struct EsmaulHusnaView: View {
 
     var body: some View {
         ZStack {
-            palette.background.ignoresSafeArea()
-            PatternBackground()
+            SkyBackground()
 
             VStack(spacing: 0) {
                 header
@@ -56,6 +56,9 @@ struct EsmaulHusnaView: View {
         .sheet(isPresented: $isListPresented) {
             EsmaulHusnaListView(selectedIndex: index) { session.go(to: $0) }
         }
+        .fullScreenCover(isPresented: $isQuiet) {
+            QuietModeView(title: current.name, count: esmaCount, target: current.zikirSayisi, onTap: handleTap, onUndo: undo)
+        }
         .onAppear { Feedback.prepare() }
     }
 
@@ -72,6 +75,7 @@ struct EsmaulHusnaView: View {
                     .foregroundStyle(palette.muted)
             }
             Spacer()
+            QuietModeButton(isPresented: $isQuiet)
             Button {
                 isListPresented = true
             } label: {
@@ -136,7 +140,7 @@ struct EsmaulHusnaView: View {
         .onTapGesture { handleTap() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(current.name) çek")
-        .accessibilityValue("\(esmaCount) / \(current.zikirSayisi)")
+        .accessibilityValue("\(esmaCount), hedef \(current.zikirSayisi)")
         .accessibilityAddTraits(.isButton)
     }
 
@@ -228,10 +232,10 @@ struct EsmaulHusnaListView: View {
     @State private var searchText = ""
 
     private var filtered: [EsmaName] {
-        let query = searchText.trimmingCharacters(in: .whitespaces)
+        let query = searchText.trimmingCharacters(in: .whitespaces).searchFolded
         guard !query.isEmpty else { return esmaulHusnaList }
         return esmaulHusnaList.filter {
-            $0.name.localizedStandardContains(query) || $0.meaning.localizedStandardContains(query)
+            $0.name.searchFolded.contains(query) || $0.meaning.searchFolded.contains(query)
         }
     }
 
@@ -298,5 +302,5 @@ struct EsmaulHusnaListView: View {
 
 #Preview {
     EsmaulHusnaView()
-        .modelContainer(for: [DhikrRecord.self, DailyStat.self], inMemory: true)
+        .modelContainer(for: [DhikrRecord.self, DailyStat.self, LongGoal.self], inMemory: true)
 }

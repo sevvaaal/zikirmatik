@@ -36,21 +36,27 @@ Zikirlerini sayar, namaz tesbihatını adım adım yaptırır, her günün kayd�
 - Her zikir kaldığı yeri hatırlar; başka zikre geçip dönünce sayın durur
 - 33, 99, 100, 500, 1000, özel sayı ya da sınırsız hedef
 - İleri veya geri sayım, yanlış dokunuş için geri alma
+- Tesbihle çektiklerini elle ekleme
+- Cami modu: ses çıkmaz, ekran kararır, ekranın her yeri sayar
 
 **Namaz tesbihatı**
 - 33 Sübhanallah, 33 Elhamdülillah, 33 Allahu Ekber ve tehlil sırayla gelir
 - Adım dolunca kendiliğinden sonrakine geçer, yarım kalırsa kaldığı yerden sürer
+- Uzun aradan sonra devam mı, baştan mı diye sorar; önceki adıma dönülebilir
 
 **Esmâ-ül Hüsnâ**
 - 99 isim; Arapçası, anlamı ve zikir sayısıyla
-- İsim ya da anlamla arama ("rahman" yazınca "Er-Rahmân" bulunur)
+- İsim ya da anlamla arama ("kabid" yazınca "El-Kâbıd" bulunur)
 
 **Geçmiş**
 - Günlük hedef, kesintisiz gün serisi ve son 7 günün grafiği
+- "40 günde 10.000 salavat" gibi uzun vadeli hedefler
 - Tamamlanan turların listesi
+- Gece geç çekenler için ayarlanabilir gün başlangıcı
 
 **Kişiselleştirme**
 - Zümrüt, lacivert, bordo, kahve ve zeytin temaları, koyu mod
+- Gün doğumundan geceye saate göre renk değiştiren gökyüzü zemini
 - Titreşim, ses ve günlük hatırlatıcı
 
 <div align="center">
@@ -61,7 +67,7 @@ Zikirlerini sayar, namaz tesbihatını adım adım yaptırır, her günün kayd�
 
 ## Gizlilik
 
-Hesap açmak gerekmez. Uygulama internete bağlanmaz; zikirlerin ve ayarların cihazında saklanır.
+Hesap açmak gerekmez. Uygulama internete bağlanmaz; zikirlerin ve ayarların cihazında saklanır. İstersen Ayarlar'dan tek dosyalık yedek alır, başka telefonda geri yüklersin.
 
 ## Kurulum
 
@@ -88,11 +94,16 @@ Xcode'da bir simülatör seçip <kbd>⌘</kbd> <kbd>R</kbd> ile çalıştır. Ke
 | `HistoryView.swift` | Geçmiş, hedef ve grafik |
 | `SettingsView.swift` | Ayarlar |
 | `GuideView.swift` | Kullanım kılavuzu |
+| `QuietModeView.swift` | Cami modu |
+| `LongGoalViews.swift` | Uzun vadeli hedefler |
+| `Sky.swift` | Saate göre gökyüzü renkleri |
+| `AppDay.swift` | Gün hesabı |
+| `Backup.swift` | Yedek alma ve geri yükleme |
 | `Counting.swift` | Üç sayacın sayım kuralları |
 | `Models.swift` | SwiftData modelleri |
 | `Services.swift` | Titreşim, ses, istatistik ve hatırlatıcı |
 | `Theme.swift` | Renkler, yazı tipleri ve ortak bileşenler |
 
-Sayım kurallarının testleri `zikirmatikTests` klasöründe; Xcode'da <kbd>⌘</kbd> <kbd>U</kbd> ile çalışır.
+Sayım, gün hesabı, yedek ve renk okunurluğu testleri `zikirmatikTests` klasöründe; Xcode'da <kbd>⌘</kbd> <kbd>U</kbd> ile çalışır.
 
 Arayüz SwiftUI, kayıtlar SwiftData, grafik Swift Charts ile yapıldı.

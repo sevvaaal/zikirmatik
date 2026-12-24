@@ -129,9 +129,76 @@ struct TesbihatTests {
 
     @Test("Dolmuş adımda Atla'ya basmak atlama sayılmaz")
     func skippingFullStepIsNotSkip() {
-        var session = TesbihatSession(step: 3, count: 1)
+        var session = TesbihatSession(step: 3, count: 0, progress: .init(done: [0, 1, 2]))
+        #expect(session.tap() == .roundCompleted)
         session.skip()
         #expect(session.completed == 1)
+    }
+
+    @Test("Yanlışlıkla atlanan adıma dönülür, yarım sayı durur, sonra tamamlanmış sayılır")
+    func backRestoresSkippedStep() {
+        var session = TesbihatSession(step: 0, count: 20)
+        session.skip()
+        #expect(session.hasSkipped)
+        session.back()
+        #expect(session.step == 0)
+        #expect(session.count == 20)
+        tap(&session, 13)
+        session.finishStep()
+        #expect(!session.hasSkipped)
+        for target in session.targets.dropFirst() {
+            tap(&session, target)
+            session.finishStep()
+        }
+        #expect(session.completed == 1)
+    }
+
+    @Test("Dolmuş adıma dönüp ilerlemek atlama sayılmaz")
+    func backToDoneStep() {
+        var session = TesbihatSession()
+        tap(&session, 33)
+        session.finishStep()
+        session.back()
+        #expect(session.step == 0)
+        session.skip()
+        #expect(!session.hasSkipped)
+    }
+
+    @Test("Bitiş ekranından yalnız atlanan adım varsa dönülür")
+    func backFromFinish() {
+        var skipped = TesbihatSession(step: 3, count: 0, progress: .init(done: [0, 1, 2]))
+        skipped.skip()
+        #expect(skipped.canGoBack)
+        skipped.back()
+        _ = skipped.tap()
+        skipped.finishStep()
+        #expect(skipped.completed == 1)
+        #expect(!skipped.canGoBack)
+    }
+
+    @Test("Geri alınan son dokunuş adımı yeniden eksik yapar")
+    func undoReopensStep() {
+        var session = TesbihatSession(step: 0, count: 32)
+        _ = session.tap()
+        #expect(session.undo() == true)
+        session.skip()
+        #expect(session.hasSkipped)
+    }
+
+    @Test("Uzun aradan sonra yarım tesbihat sorulur, bitmiş olan baştan başlar")
+    func resumeAfterBreak() {
+        let long = TesbihatSession.staleAfter + 1
+        #expect(TesbihatSession(step: 1, count: 5).resume(after: 60) == .keep)
+        #expect(TesbihatSession(step: 1, count: 5).resume(after: long) == .ask)
+        #expect(TesbihatSession(step: 4).resume(after: long) == .restart)
+        #expect(TesbihatSession().resume(after: long) == .keep)
+    }
+
+    @Test("Eski sürümden gelen yarım tesbihatta geçilen adımlar yapılmış sayılır")
+    func legacyProgress() {
+        #expect(TesbihatSession.decode(.init(), step: 2).done == [0, 1])
+        let progress = TesbihatSession.Progress(done: [0], partial: [1: 7])
+        #expect(TesbihatSession.decode(TesbihatSession.encode(progress), step: 2) == progress)
     }
 
     @Test("Bekleyen geçiş, dolmamış adımı ilerletmez")

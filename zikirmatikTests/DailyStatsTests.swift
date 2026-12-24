@@ -10,15 +10,12 @@ struct DailyStatsTests {
 
     init() throws {
         container = try ModelContainer(
-            for: DhikrRecord.self, CustomDhikr.self, DailyStat.self,
+            for: DhikrRecord.self, CustomDhikr.self, DailyStat.self, LongGoal.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
     }
 
-    private func day(_ offset: Int) -> Date {
-        let calendar = Calendar.current
-        return calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: .now))!
-    }
+    private let today = 20260301
 
     @Test("Aynı günün dokunuşları tek kayıtta toplanır, eksiye düşmez")
     func addsToSingleDay() throws {
@@ -61,16 +58,132 @@ struct DailyStatsTests {
         #expect(try stored.fetchCount(FetchDescriptor<CustomDhikr>()) == 0)
     }
 
-    @Test("Seri kesintisiz günleri sayar")
+    @Test("Seri kesintisiz günleri sayar, ay başında kopmaz")
     func streakStopsAtGap() {
-        let stats = [0, -1, -2, -4].map { DailyStat(day: day($0), count: 10) }
-        #expect(DailyStats.streak(stats) == 3)
+        let stats = [20260301, 20260228, 20260227, 20260225].map { DailyStat(dayKey: $0, count: 10) }
+        #expect(DailyStats.streak(stats, today: today) == 3)
     }
 
     @Test("Bugün henüz çekilmediyse seri dünden sürer")
     func streakSurvivesUntilTonight() {
-        let stats = [DailyStat(day: day(0), count: 0), DailyStat(day: day(-1), count: 5)]
-        #expect(DailyStats.streak(stats) == 1)
-        #expect(DailyStats.streak([DailyStat(day: day(-2), count: 5)]) == 0)
+        let stats = [DailyStat(dayKey: today, count: 0), DailyStat(dayKey: 20260228, count: 5)]
+        #expect(DailyStats.streak(stats, today: today) == 1)
+        #expect(DailyStats.streak([DailyStat(dayKey: 20260227, count: 5)], today: today) == 0)
+    }
+
+    @Test("Eski kayıtlar gün numarası alır, aynı güne düşenler birleşir")
+    func migratesLegacyDays() throws {
+        let context = container.mainContext
+        let midnight = Calendar.current.startOfDay(for: AppDay.date(20261224))
+        // İkincisi üç saat batıdaki bir yerde açılmış aynı gün.
+        for (day, count) in [(midnight, 40), (midnight.addingTimeInterval(3 * 3600), 5), (midnight.addingTimeInterval(-86_400), 7)] {
+            let stat = DailyStat(dayKey: 0, count: count)
+            stat.day = day
+            context.insert(stat)
+        }
+        DailyStats.migrate(in: context)
+        let stats = try context.fetch(FetchDescriptor<DailyStat>(sortBy: [SortDescriptor(\.dayKey)]))
+        #expect(stats.map(\.dayKey) == [20261223, 20261224])
+        #expect(stats.map(\.count) == [7, 45])
+    }
+
+    @Test("Uzun vadeli hedef yalnız kendi zikrini sayar")
+    func longGoalCountsItsDhikr() throws {
+        let context = container.mainContext
+        let goal = LongGoal(dhikrKey: "preset:salavat", name: "Salavat", amount: 1000, startKey: 20261224, endKey: 20270102)
+        context.insert(goal)
+        LongGoals.add(100, for: "preset:salavat", in: context)
+        LongGoals.add(50, for: "preset:serbest", in: context)
+        LongGoals.add(-1, for: "preset:salavat", in: context)
+        #expect(goal.done == 99)
+        LongGoals.withdraw(40, named: "Salavat", on: 20261223, in: context)
+        #expect(goal.done == 99)
+        LongGoals.withdraw(40, named: "Salavat", on: 20261224, in: context)
+        #expect(goal.done == 59)
+        LongGoals.add(40, for: "preset:salavat", in: context)
+        #expect(goal.daysLeft(today: 20261224) == 10)
+        #expect(goal.dailyNeed(today: 20261224) == 91)
+        #expect(goal.daysLeft(today: 20270102) == 1)
+        #expect(goal.dailyNeed(today: 20270103) == nil)
+    }
+
+    @Test("Yedek alınıp geri yüklenince her şey aynı olur")
+    func backupRoundTrip() throws {
+        let suite = "zikirmatik-test-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let context = container.mainContext
+        let custom = CustomDhikr(name: "Yâ Latîf", target: 129)
+        context.insert(custom)
+        context.insert(DhikrRecord(name: "Yâ Latîf", count: 129, isManual: true))
+        context.insert(DailyStat(dayKey: 20261224, count: 129))
+        context.insert(LongGoal(dhikrKey: DhikrLibrary.key(for: custom), name: "Yâ Latîf", amount: 5000, done: 129, startKey: 20261224, endKey: 20270101))
+        try context.save()
+        let key = DhikrLibrary.key(for: custom)
+        defaults.set(key, forKey: "selectedDhikrKey")
+        defaults.set(17, forKey: "count")
+        defaults.set(false, forKey: SettingsKey.haptics)
+        let data = try Backup(from: context, defaults: defaults).encoded()
+
+        try AppData.clear(in: context, defaults: defaults)
+        DailyStats.add(3, on: 20261225, in: context)
+        defaults.set(99, forKey: "esmaCount")
+        defaults.set(true, forKey: SettingsKey.haptics)
+        try Backup.decode(data).restore(in: context, defaults: defaults)
+
+        let stored = ModelContext(container)
+        #expect(try stored.fetch(FetchDescriptor<DailyStat>()).map(\.dayKey) == [20261224])
+        #expect(try stored.fetch(FetchDescriptor<DhikrRecord>()).first?.isManual == true)
+        #expect(try stored.fetch(FetchDescriptor<LongGoal>()).first?.done == 129)
+        #expect(DhikrLibrary.resolve(key, customs: try stored.fetch(FetchDescriptor<CustomDhikr>())).name == "Yâ Latîf")
+        #expect(defaults.string(forKey: "selectedDhikrKey") == key)
+        #expect(defaults.integer(forKey: "count") == 17)
+        #expect(defaults.integer(forKey: "esmaCount") == 0)
+        #expect(defaults.object(forKey: SettingsKey.haptics) as? Bool == false)
+    }
+
+    @Test("Yabancı dosya yedek diye kabul edilmez")
+    func rejectsForeignFile() {
+        #expect(throws: (any Error).self) { try Backup.decode(Data("{\"a\": 1}".utf8)) }
+    }
+}
+
+@MainActor
+@Suite("Gün hesabı")
+struct AppDayTests {
+    private let istanbul = TimeZone(identifier: "Europe/Istanbul")!
+
+    private func date(_ hour: Int, _ minute: Int, day: Int = 24) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = istanbul
+        return calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
+    }
+
+    @Test("Gün gece yarısı döner")
+    func midnight() {
+        #expect(AppDay.key(for: date(23, 59), startHour: 0, timeZone: istanbul) == 20261224)
+        #expect(AppDay.key(for: date(0, 0, day: 25), startHour: 0, timeZone: istanbul) == 20261225)
+    }
+
+    @Test("Gün geç başlıyorsa gece çekilenler önceki güne yazılır")
+    func lateStart() {
+        #expect(AppDay.key(for: date(2, 59, day: 25), startHour: 3, timeZone: istanbul) == 20261224)
+        #expect(AppDay.key(for: date(3, 0, day: 25), startHour: 3, timeZone: istanbul) == 20261225)
+    }
+
+    @Test("Ay ve yıl geçişleri")
+    func shifting() {
+        #expect(AppDay.shift(20261231, by: 1) == 20270101)
+        #expect(AppDay.shift(20280301, by: -1) == 20280229)
+        #expect(AppDay.days(from: 20261224, to: 20270102) == 9)
+    }
+}
+
+@MainActor
+@Suite("Esmâ araması")
+struct SearchTests {
+    @Test("Şapkasız, küçük harfle ve ı/i farkı gözetmeden bulur", arguments: [("kabid", "El-Kâbıd"), ("RAHMAN", "Er-Rahmân"), ("vehhab", "El-Vehhâb"), ("KABID", "El-Kâbıd")])
+    func finds(query: String, name: String) {
+        #expect(esmaulHusnaList.contains { $0.name == name && $0.name.searchFolded.contains(query.searchFolded) })
     }
 }

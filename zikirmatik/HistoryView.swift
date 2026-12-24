@@ -5,41 +5,37 @@ import Charts
 struct HistoryView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.palette) private var palette
+    @Environment(\.today) private var today
     @Query(sort: \DhikrRecord.date, order: .reverse) private var records: [DhikrRecord]
-    @Query(sort: \DailyStat.day, order: .reverse) private var stats: [DailyStat]
+    @Query(sort: \DailyStat.dayKey, order: .reverse) private var stats: [DailyStat]
+    @Query(sort: \LongGoal.endKey) private var goals: [LongGoal]
     @AppStorage(SettingsKey.dailyGoal) private var dailyGoal = 100
     @State private var isClearPresented = false
+    @State private var isGoalFormPresented = false
 
     private struct DayGroup: Identifiable {
-        let day: Date
+        let day: Int
         let records: [DhikrRecord]
-        var id: Date { day }
+        var id: Int { day }
     }
 
-    private var todayCount: Int {
-        guard let first = stats.first, Calendar.current.isDateInToday(first.day) else { return 0 }
-        return first.count
-    }
+    private var todayCount: Int { DailyStats.count(on: today, in: stats) }
 
     private var totalCount: Int { stats.reduce(0) { $0 + $1.count } }
     private var subtitle: String {
-        Date.now.formatted(.dateTime.day().month(.wide).weekday(.wide).locale(appLocale))
+        AppDay.date(today).formatted(.dateTime.day().month(.wide).weekday(.wide).locale(appLocale))
     }
-    private var streak: Int { DailyStats.streak(stats) }
+    private var streak: Int { DailyStats.streak(stats, today: today) }
 
     private var last7Days: [(day: Date, count: Int)] {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: .now)
-        return (0..<7).reversed().map { offset in
-            let day = calendar.date(byAdding: .day, value: -offset, to: today)!
-            let count = stats.first { calendar.isDate($0.day, inSameDayAs: day) }?.count ?? 0
-            return (day, count)
+        (0..<7).reversed().map { offset in
+            let key = AppDay.shift(today, by: -offset)
+            return (AppDay.date(key), DailyStats.count(on: key, in: stats))
         }
     }
 
     private var groups: [DayGroup] {
-        let calendar = Calendar.current
-        let grouped = Dictionary(grouping: records) { calendar.startOfDay(for: $0.date) }
+        let grouped = Dictionary(grouping: records) { AppDay.key(for: $0.date) }
         return grouped.keys.sorted(by: >).map { DayGroup(day: $0, records: grouped[$0]!) }
     }
 
@@ -71,6 +67,28 @@ struct HistoryView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
 
+                Section {
+                    ForEach(goals) { goal in
+                        LongGoalRow(goal: goal, today: today)
+                    }
+                    .onDelete { offsets in
+                        for index in offsets { modelContext.delete(goals[index]) }
+                    }
+                    Button {
+                        isGoalFormPresented = true
+                    } label: {
+                        Label("Hedef ekle", systemImage: "plus.circle.fill")
+                            .font(.serif(.body, .medium))
+                    }
+                    .listRowBackground(palette.surface)
+                } header: {
+                    Text("Uzun vadeli hedefler")
+                } footer: {
+                    if goals.isEmpty {
+                        Text("Örneğin 40 günde 10.000 salavat. Kaç kaldığını ve günde kaç çekmen gerektiğini gösterir.")
+                    }
+                }
+
                 if groups.isEmpty {
                     Section("Kayıtlar") {
                         Text("Henüz kayıt yok. Hedefe ulaşınca, sınırsız modda ise sayacı sıfırlayınca burada görünür.")
@@ -97,6 +115,7 @@ struct HistoryView: View {
             .contentMargins(.top, 0, for: .scrollContent)
             .background(palette.background)
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $isGoalFormPresented) { LongGoalForm(today: today) }
             .confirmationDialog("Tamamlanan tur kayıtları silinsin mi? Günlük toplamlar korunur.", isPresented: $isClearPresented, titleVisibility: .visible) {
                 Button("Kayıtları sil", role: .destructive) { clearRecords() }
                 Button("Vazgeç", role: .cancel) {}
@@ -237,7 +256,7 @@ struct HistoryView: View {
                 Text(record.name)
                     .font(.serif(.headline, .medium))
                     .foregroundStyle(palette.ink)
-                Text(record.date.formatted(.dateTime.hour().minute().locale(appLocale)))
+                Text(record.date.formatted(.dateTime.hour().minute().locale(appLocale)) + (record.isManual ? ", elle eklendi" : ""))
                     .font(.caption)
                     .foregroundStyle(palette.muted)
             }
@@ -260,16 +279,21 @@ struct HistoryView: View {
 
     // MARK: - Yardımcılar
 
-    private func dayLabel(_ day: Date) -> String {
-        let calendar = Calendar.current
-        if calendar.isDateInToday(day) { return "Bugün" }
-        if calendar.isDateInYesterday(day) { return "Dün" }
-        return day.formatted(.dateTime.day().month(.wide).weekday(.wide).locale(appLocale))
+    private func dayLabel(_ day: Int) -> String {
+        if day == today { return "Bugün" }
+        if day == AppDay.shift(today, by: -1) { return "Dün" }
+        return AppDay.date(day).formatted(.dateTime.day().month(.wide).weekday(.wide).locale(appLocale))
     }
 
     private func delete(from group: DayGroup, at offsets: IndexSet) {
         for index in offsets {
-            modelContext.delete(group.records[index])
+            let record = group.records[index]
+            // Elle yazılan sayı yanlışsa günün toplamından ve hedeften de düşsün.
+            if record.isManual {
+                DailyStats.add(-record.count, on: group.day, in: modelContext)
+                LongGoals.withdraw(record.count, named: record.name, on: group.day, in: modelContext)
+            }
+            modelContext.delete(record)
         }
     }
 
@@ -280,5 +304,5 @@ struct HistoryView: View {
 
 #Preview {
     HistoryView()
-        .modelContainer(for: [DhikrRecord.self, DailyStat.self], inMemory: true)
+        .modelContainer(for: [DhikrRecord.self, DailyStat.self, LongGoal.self], inMemory: true)
 }

@@ -37,8 +37,16 @@ struct Palette {
     let background = Color(light: 0xF5F0E5, dark: 0x111512)
     let surface = Color(light: 0xFCFAF4, dark: 0x1A201D)
     let ink = Color(light: 0x1F2724, dark: 0xEEE8DA)
-    let muted = Color(light: 0x5F6964, dark: 0x99A39D)
-    let line = Color(light: 0xE2DACB, dark: 0x2A322E)
+    var muted = Color(light: 0x5F6964, dark: 0x99A39D)
+    var line = Color(light: 0xE2DACB, dark: 0x2A322E)
+
+    /// Gökyüzü zemininde ikincil yazı ve çizgiler biraz daha belirgin olmalı.
+    var onSky: Palette {
+        var copy = self
+        copy.muted = Color(light: 0x464F4B, dark: 0xB4BDB7)
+        copy.line = ink.opacity(0.18)
+        return copy
+    }
 }
 
 private struct PaletteKey: EnvironmentKey {
@@ -114,8 +122,10 @@ struct OrnamentDivider: View {
 /// Arka planda çok silik, sekiz köşeli yıldız döşemesi.
 struct PatternBackground: View {
     @Environment(\.palette) private var palette
+    var tint: Color?
 
     var body: some View {
+        let color = tint ?? palette.primary.opacity(0.045)
         Canvas { context, size in
             let cell: CGFloat = 92
             let radius = cell * 0.34
@@ -135,7 +145,7 @@ struct PatternBackground: View {
                         path.addLine(to: inner)
                     }
                     path.closeSubpath()
-                    context.stroke(path, with: .color(palette.primary.opacity(0.045)), lineWidth: 1)
+                    context.stroke(path, with: .color(color), lineWidth: 1)
                     x += cell
                 }
                 y += cell * 0.87

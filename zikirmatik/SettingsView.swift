@@ -1,9 +1,11 @@
 import SwiftUI
 import SwiftData
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.palette) private var palette
+    @Environment(\.scenePhase) private var scenePhase
 
     @AppStorage(SettingsKey.theme) private var themeRaw = AppTheme.zumrut.rawValue
     @AppStorage(SettingsKey.haptics) private var haptics = true
@@ -14,6 +16,15 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.reminderEnabled) private var reminderEnabled = false
     @AppStorage(SettingsKey.reminderMinutes) private var reminderMinutes = 21 * 60
 
+    @AppStorage(SettingsKey.dayStartHour) private var dayStartHour = 0
+    @AppStorage(SettingsKey.skyBackground) private var skyBackground = true
+
+    @State private var isReminderBlocked = false
+    @State private var exportDocument: BackupDocument?
+    @State private var isExportPresented = false
+    @State private var isImportPresented = false
+    @State private var pendingBackup: Backup?
+    @State private var backupMessage: String?
     @State private var isClearPresented = false
     @State private var isPermissionDeniedPresented = false
     @State private var isGuidePresented = false
@@ -54,13 +65,18 @@ struct SettingsView: View {
                 .listRowSeparator(.hidden)
 
                 Group {
-                    Section("Tema") {
+                    Section {
                         HStack(alignment: .top, spacing: 0) {
                             ForEach(AppTheme.allCases) { theme in
                                 themeSwatch(theme)
                             }
                         }
                         .padding(.vertical, 6)
+                        Toggle("Saate göre gökyüzü", isOn: $skyBackground)
+                    } header: {
+                        Text("Tema")
+                    } footer: {
+                        Text("Sayaç ekranlarının zemini gün doğumundan geceye renk değiştirir. Konum istemez, saatler yaklaşıktır.")
                     }
 
                     Section("Geri bildirim") {
@@ -72,7 +88,7 @@ struct SettingsView: View {
                     Section {
                         Toggle("Ekran açık kalsın", isOn: $keepAwake)
                     } footer: {
-                        Text("Zikir çekerken ekran kendiliğinden kararmaz.")
+                        Text("Zikir, Tesbihat ve Esmâ sekmelerinde ekran kendiliğinden kararmaz.")
                     }
 
                     Section {
@@ -86,13 +102,47 @@ struct SettingsView: View {
                     }
 
                     Section {
+                        Picker("Gün başlangıcı", selection: $dayStartHour) {
+                            ForEach(0..<6) { hour in
+                                Text(hour == 0 ? "Gece yarısı" : "0\(hour):00").tag(hour)
+                            }
+                        }
+                    } footer: {
+                        Text("Gece geç saatte çekiyorsan ileri al; o saate kadar çektiklerin önceki güne yazılır, serin bölünmez.")
+                    }
+
+                    Section {
                         Toggle("Günlük hatırlatıcı", isOn: $reminderEnabled)
                         if reminderEnabled {
                             DatePicker("Saat", selection: reminderTime, displayedComponents: .hourAndMinute)
                                 .environment(\.locale, appLocale)
+                            if isReminderBlocked {
+                                Button {
+                                    openSystemSettings()
+                                } label: {
+                                    Label("Bildirim izni kapalı, hatırlatıcı gelmez. iOS Ayarlar'ı aç", systemImage: "exclamationmark.triangle.fill")
+                                }
+                            }
                         }
                     } footer: {
                         Text("Her gün seçtiğin saatte bir bildirim gelir.")
+                    }
+
+                    Section {
+                        Button {
+                            exportBackup()
+                        } label: {
+                            Label("Yedek al", systemImage: "square.and.arrow.up")
+                        }
+                        Button {
+                            isImportPresented = true
+                        } label: {
+                            Label("Yedekten geri yükle", systemImage: "square.and.arrow.down")
+                        }
+                    } header: {
+                        Text("Yedek")
+                    } footer: {
+                        Text("Kayıtların, zikirlerin, hedeflerin ve ayarların tek dosyaya yazılır. Telefon değiştirirsen o dosyadan geri yüklersin.")
                     }
 
                     Section("Yardım") {
@@ -110,7 +160,7 @@ struct SettingsView: View {
                             Label("Tüm verileri sil", systemImage: "trash")
                         }
                     } footer: {
-                        Text("Tur kayıtları, günlük toplamlar ve eklediğin zikirler silinir. Ayarlar korunur.")
+                        Text("Tur kayıtları, günlük toplamlar, uzun vadeli hedefler ve eklediğin zikirler silinir. Ayarlar korunur.")
                     }
                 }
                 .listRowBackground(palette.surface)
@@ -131,6 +181,28 @@ struct SettingsView: View {
             }
             .sheet(isPresented: $isGuidePresented) {
                 GuideView()
+            }
+            .fileExporter(
+                isPresented: $isExportPresented,
+                document: exportDocument,
+                contentType: .json,
+                defaultFilename: "Zikirmatik yedek \(AppDay.key(startHour: 0))"
+            ) { result in
+                if case .failure = result { backupMessage = "Yedek kaydedilemedi." }
+            }
+            .fileImporter(isPresented: $isImportPresented, allowedContentTypes: [.json]) { readBackup($0) }
+            .confirmationDialog("Yedek geri yüklensin mi?", isPresented: isPresented($pendingBackup), titleVisibility: .visible, presenting: pendingBackup) { backup in
+                Button("Geri yükle", role: .destructive) { restore(backup) }
+                Button("Vazgeç", role: .cancel) {}
+            } message: { backup in
+                Text("\(backup.createdAt.formatted(.dateTime.day().month(.wide).year().locale(appLocale))) tarihli yedekte \(backup.days.count) gün ve \(backup.records.count) kayıt var. Bu telefondaki veriler ve ayarlar silinip yerine bunlar gelir.")
+            }
+            .alert(backupMessage ?? "", isPresented: isPresented($backupMessage)) {
+                Button("Tamam", role: .cancel) {}
+            }
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                isReminderBlocked = await Reminder.isBlocked()
             }
             .onChange(of: reminderEnabled) { _, _ in syncReminder() }
             .onChange(of: reminderMinutes) { _, _ in syncReminder() }
@@ -187,6 +259,41 @@ struct SettingsView: View {
         }
     }
 
+    private func isPresented<T>(_ item: Binding<T?>) -> Binding<Bool> {
+        Binding { item.wrappedValue != nil } set: { if !$0 { item.wrappedValue = nil } }
+    }
+
+    private func exportBackup() {
+        do {
+            exportDocument = BackupDocument(data: try Backup(from: modelContext).encoded())
+            isExportPresented = true
+        } catch {
+            backupMessage = "Yedek hazırlanamadı."
+        }
+    }
+
+    private func readBackup(_ result: Result<URL, Error>) {
+        do {
+            let url = try result.get()
+            let isScoped = url.startAccessingSecurityScopedResource()
+            defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+            pendingBackup = try Backup.decode(Data(contentsOf: url))
+        } catch Backup.Failure.newerVersion {
+            backupMessage = "Bu yedek uygulamanın daha yeni bir sürümünden. Önce uygulamayı güncelle."
+        } catch {
+            backupMessage = "Bu dosya bir Zikirmatik yedeği değil ya da bozuk."
+        }
+    }
+
+    private func restore(_ backup: Backup) {
+        do {
+            try backup.restore(in: modelContext)
+            backupMessage = "Yedek geri yüklendi."
+        } catch {
+            backupMessage = "Geri yüklenemedi, verilerin olduğu gibi duruyor."
+        }
+    }
+
     private func clearAllData() {
         try? AppData.clear(in: modelContext)
     }
@@ -199,5 +306,5 @@ struct SettingsView: View {
 
 #Preview {
     SettingsView()
-        .modelContainer(for: [DhikrRecord.self, DailyStat.self, CustomDhikr.self], inMemory: true)
+        .modelContainer(for: [DhikrRecord.self, DailyStat.self, CustomDhikr.self, LongGoal.self], inMemory: true)
 }
