@@ -71,6 +71,8 @@ struct EsmaulHusnaView: View {
                 Text("Esmâ-ül Hüsnâ")
                     .font(.serif(.title2, .semibold))
                     .foregroundStyle(palette.ink)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
                 Text("\(current.id) / \(esmaulHusnaList.count)")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(palette.muted)
@@ -146,6 +148,7 @@ struct EsmaulHusnaView: View {
     }
 
     private var controls: some View {
+        // Yan sütunlar eşit genişlikte; ortadaki, düğmeler farklı boyda olsa da tam ortada kalır.
         HStack {
             Button {
                 goToPrevious()
@@ -154,8 +157,7 @@ struct EsmaulHusnaView: View {
             }
             .buttonStyle(PillButtonStyle())
             .disabled(index == 0)
-
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Button {
                 undo()
@@ -166,8 +168,7 @@ struct EsmaulHusnaView: View {
             .buttonStyle(PillButtonStyle())
             .disabled(esmaCount == 0)
             .accessibilityLabel("Geri al")
-
-            Spacer()
+            .layoutPriority(1)
 
             Button {
                 goToNext()
@@ -178,6 +179,7 @@ struct EsmaulHusnaView: View {
                 }
             }
             .buttonStyle(PillButtonStyle())
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 

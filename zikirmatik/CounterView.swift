@@ -3,6 +3,7 @@ import SwiftData
 
 struct CounterView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.palette) private var palette
     @Environment(\.today) private var today
     @Query(sort: \CustomDhikr.createdAt) private var customs: [CustomDhikr]
@@ -246,16 +247,22 @@ struct CounterView: View {
     }
 
     private var controls: some View {
+        // Yan sütunlar eşit genişlikte; ortadaki, düğmeler farklı boyda olsa da tam ortada kalır.
         HStack {
             Button {
                 undo()
             } label: {
-                Label("Geri al", systemImage: "arrow.uturn.backward")
+                // Çok büyük yazıda sığmazsa kesilmesin, yalnız simge kalsın.
+                if dynamicTypeSize.isAccessibilitySize {
+                    Image(systemName: "arrow.uturn.backward")
+                } else {
+                    Label("Geri al", systemImage: "arrow.uturn.backward")
+                }
             }
             .buttonStyle(PillButtonStyle())
+            .accessibilityLabel("Geri al")
             .disabled(count == 0)
-
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             VStack(spacing: 2) {
                 Text(isInfinite ? "Serbest" : "Tur \(rounds)")
@@ -266,8 +273,7 @@ struct CounterView: View {
                     .foregroundStyle(palette.muted)
             }
             .monospacedDigit()
-
-            Spacer()
+            .layoutPriority(1)
 
             Menu {
                 if !isInfinite {
@@ -294,6 +300,7 @@ struct CounterView: View {
             }
             .buttonStyle(PillButtonStyle())
             .accessibilityLabel("Diğer seçenekler")
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 

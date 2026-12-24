@@ -103,6 +103,8 @@ struct TesbihatView: View {
                 Text("Namaz Tesbihatı")
                     .font(.serif(.title2, .semibold))
                     .foregroundStyle(palette.ink)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
                 Text(isFinished ? (hasSkipped ? "Bitti" : "Tamamlandı") : "Adım \(step + 1) / \(steps.count)")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(palette.muted)
@@ -200,6 +202,7 @@ struct TesbihatView: View {
     }
 
     private var controls: some View {
+        // Yan sütunlar eşit genişlikte; ortadaki, düğmeler farklı boyda olsa da tam ortada kalır.
         HStack {
             Button {
                 goBack()
@@ -209,8 +212,7 @@ struct TesbihatView: View {
             .buttonStyle(PillButtonStyle())
             .disabled(!session.canGoBack)
             .accessibilityLabel("Önceki adım")
-
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Button {
                 undo()
@@ -221,8 +223,7 @@ struct TesbihatView: View {
             .buttonStyle(PillButtonStyle())
             .disabled(count == 0)
             .accessibilityLabel("Geri al")
-
-            Spacer()
+            .layoutPriority(1)
 
             Button {
                 skipStep()
@@ -230,6 +231,7 @@ struct TesbihatView: View {
                 Label("Atla", systemImage: "chevron.right.2")
             }
             .buttonStyle(PillButtonStyle())
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 

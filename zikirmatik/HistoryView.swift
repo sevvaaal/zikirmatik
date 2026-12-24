@@ -173,7 +173,8 @@ struct HistoryView: View {
                         .minimumScaleFactor(0.5)
                         .padding(10)
                 }
-                .frame(width: 76, height: 76)
+                .padding(3.5) // çizginin yarısı; halka kartın kenar hizasını taşmasın
+                .frame(width: 80, height: 80)
             }
             .accessibilityElement(children: .combine)
 
@@ -233,7 +234,7 @@ struct HistoryView: View {
             }
             .chartXAxis {
                 AxisMarks(values: .stride(by: .day)) { _ in
-                    AxisValueLabel(format: .dateTime.weekday(.abbreviated).locale(appLocale))
+                    AxisValueLabel(format: .dateTime.weekday(.abbreviated).locale(appLocale), centered: true)
                         .foregroundStyle(palette.muted)
                 }
             }

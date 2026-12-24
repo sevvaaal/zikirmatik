@@ -72,6 +72,7 @@ struct SettingsView: View {
                             }
                         }
                         .padding(.vertical, 6)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                         Toggle("Saate göre gökyüzü", isOn: $skyBackground)
                     } header: {
                         Text("Tema")

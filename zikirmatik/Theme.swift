@@ -209,7 +209,7 @@ struct BeadRing: View {
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
             // Püskülün iki yanında birer tanelik boşluk kalır.
             let step = 2 * Double.pi / (Double(beads) + 0.8)
-            let diameter = min(30, radius * step * 0.94)
+            let diameter = min(30, radius * 0.23, radius * step * 0.94)
             let name = colorScheme == .dark ? "aytasi" : palette.beads
             let images = (0..<Self.kinds).map { context.resolve(Image("tane-\(name)-\($0)")) }
 
@@ -341,6 +341,8 @@ struct ScreenHeader<Trailing: View>: View {
                 Text(title)
                     .font(.serif(.title2, .semibold))
                     .foregroundStyle(palette.ink)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.6)
                 if let subtitle {
                     Text(subtitle)
                         .font(.caption)
