@@ -16,6 +16,7 @@ struct SettingsView: View {
 
     @State private var isClearPresented = false
     @State private var isPermissionDeniedPresented = false
+    @State private var isGuidePresented = false
 
     private let goalPresets = [33, 99, 100, 300, 500, 1000]
 
@@ -114,6 +115,14 @@ struct SettingsView: View {
                     Text("Her gün seçtiğin saatte bir bildirim gelir.")
                 }
 
+                Section("Yardım") {
+                    Button {
+                        isGuidePresented = true
+                    } label: {
+                        Label("Kullanım kılavuzu", systemImage: "book")
+                    }
+                }
+
                 Section {
                     Button(role: .destructive) {
                         isClearPresented = true
@@ -139,6 +148,9 @@ struct SettingsView: View {
                 Button("Tamam", role: .cancel) {}
             } message: {
                 Text("Hatırlatıcı için iOS Ayarlar'dan bu uygulamaya bildirim izni vermen gerekiyor.")
+            }
+            .sheet(isPresented: $isGuidePresented) {
+                GuideView()
             }
             .onChange(of: reminderEnabled) { _, _ in syncReminder() }
             .onChange(of: reminderMinutes) { _, _ in syncReminder() }
@@ -171,6 +183,7 @@ struct SettingsView: View {
         UserDefaults.standard.set(0, forKey: "tesbihatCount")
         UserDefaults.standard.set(0, forKey: "tesbihatCompleted")
         UserDefaults.standard.set(DhikrLibrary.defaultKey, forKey: "selectedDhikrKey")
+        UserDefaults.standard.set(0, forKey: "target")
     }
 
     private func openSystemSettings() {

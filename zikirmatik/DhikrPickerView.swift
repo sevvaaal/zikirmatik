@@ -87,9 +87,15 @@ struct DhikrPickerView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
                     }
-                    Text("\(dhikr.target)")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(palette.muted)
+                    if dhikr.target > 0 {
+                        Text("\(dhikr.target)")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(palette.muted)
+                    } else {
+                        Image(systemName: "infinity")
+                            .font(.caption)
+                            .foregroundStyle(palette.muted)
+                    }
                 }
                 if dhikr.id == selectedKey {
                     Image(systemName: "checkmark")

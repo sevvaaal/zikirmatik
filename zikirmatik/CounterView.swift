@@ -10,7 +10,7 @@ struct CounterView: View {
     @AppStorage("count") private var count = 0
     @AppStorage("completedRounds") private var rounds = 0
     @AppStorage("selectedDhikrKey") private var selectedKey = DhikrLibrary.defaultKey
-    @AppStorage("target") private var target = 33
+    @AppStorage("target") private var target = 0
     @AppStorage("isCountdown") private var isCountdown = false
 
     @State private var todayStat: DailyStat?
@@ -23,8 +23,17 @@ struct CounterView: View {
 
     private let targetPresets = [33, 99, 100, 500, 1000]
 
+    /// Sınırsız modda halka 33'lük turlar hâlinde dolar, sayı ise durmadan artar.
+    private let infiniteRingBeads = 33
+
     private var dhikr: Dhikr { DhikrLibrary.resolve(selectedKey, customs: customs) }
-    private var displayed: Int { isCountdown ? max(target - count, 0) : count }
+    private var isInfinite: Bool { target <= 0 }
+    private var displayed: Int { (isCountdown && !isInfinite) ? max(target - count, 0) : count }
+    private var ringTotal: Int { isInfinite ? infiniteRingBeads : target }
+    private var ringFilled: Int {
+        guard isInfinite else { return count }
+        return count == 0 ? 0 : ((count - 1) % infiniteRingBeads) + 1
+    }
     private var todayCount: Int {
         guard let first = stats.first, Calendar.current.isDateInToday(first.day) else { return 0 }
         return first.count
@@ -66,7 +75,7 @@ struct CounterView: View {
             }
             Button("İptal", role: .cancel) {}
         }
-        .confirmationDialog("Sayaç ve tur sayısı sıfırlansın mı?", isPresented: $isResetPresented, titleVisibility: .visible) {
+        .confirmationDialog(isInfinite ? "Sayaç sıfırlansın mı? Çekilen \(count) zikir Geçmiş'e kaydedilir." : "Sayaç ve tur sayısı sıfırlansın mı?", isPresented: $isResetPresented, titleVisibility: .visible) {
             Button("Sıfırla", role: .destructive) { reset() }
             Button("Vazgeç", role: .cancel) {}
         }
@@ -93,6 +102,16 @@ struct CounterView: View {
             Spacer()
 
             Menu {
+                Button {
+                    setTarget(0)
+                } label: {
+                    if isInfinite {
+                        Label("Sınırsız", systemImage: "checkmark")
+                    } else {
+                        Label("Sınırsız", systemImage: "infinity")
+                    }
+                }
+                Divider()
                 ForEach(targetPresets, id: \.self) { preset in
                     Button {
                         setTarget(preset)
@@ -105,18 +124,20 @@ struct CounterView: View {
                     }
                 }
                 Button("Özel…") {
-                    targetInput = "\(target)"
+                    targetInput = isInfinite ? "33" : "\(target)"
                     isTargetPromptPresented = true
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "scope")
-                    Text("\(target)")
-                        .monospacedDigit()
+                    Image(systemName: isInfinite ? "infinity" : "scope")
+                    if !isInfinite {
+                        Text("\(target)")
+                            .monospacedDigit()
+                    }
                 }
             }
             .buttonStyle(PillButtonStyle())
-            .accessibilityLabel("Hedef \(target)")
+            .accessibilityLabel(isInfinite ? "Hedef sınırsız" : "Hedef \(target)")
         }
     }
 
@@ -153,7 +174,7 @@ struct CounterView: View {
 
     private var tapArea: some View {
         ZStack {
-            BeadRing(total: target, filled: count)
+            BeadRing(total: ringTotal, filled: ringFilled)
                 .padding(22)
 
             VStack(spacing: 2) {
@@ -161,10 +182,10 @@ struct CounterView: View {
                     .font(.serifSize(counterSize, .bold))
                     .foregroundStyle(palette.ink)
                     .monospacedDigit()
-                    .contentTransition(.numericText(countsDown: isCountdown))
+                    .contentTransition(.numericText(countsDown: isCountdown && !isInfinite))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                Text(isCountdown ? "kaldı" : "/ \(target)")
+                Text(isInfinite ? "sınırsız" : (isCountdown ? "kaldı" : "/ \(target)"))
                     .font(.serif(.footnote, .regular))
                     .foregroundStyle(palette.muted)
                     .monospacedDigit()
@@ -195,7 +216,7 @@ struct CounterView: View {
             Spacer()
 
             VStack(spacing: 2) {
-                Text("Tur \(rounds)")
+                Text(isInfinite ? "Serbest" : "Tur \(rounds)")
                     .font(.serif(.subheadline))
                     .foregroundStyle(palette.ink)
                 Text("Bugün \(todayCount)")
@@ -207,10 +228,12 @@ struct CounterView: View {
             Spacer()
 
             Menu {
-                Button {
-                    isCountdown.toggle()
-                } label: {
-                    Label(isCountdown ? "İleri say" : "Geri say", systemImage: isCountdown ? "arrow.up" : "arrow.down")
+                if !isInfinite {
+                    Button {
+                        isCountdown.toggle()
+                    } label: {
+                        Label(isCountdown ? "İleri say" : "Geri say", systemImage: isCountdown ? "arrow.up" : "arrow.down")
+                    }
                 }
                 Button(role: .destructive) {
                     isResetPresented = true
@@ -230,18 +253,26 @@ struct CounterView: View {
 
     private func handleTap() {
         // Önceki tur ekranda dolu hâlde bekliyorsa yeni tura geç.
-        if count >= target {
+        if !isInfinite && count >= target {
             count = 0
         }
         withAnimation(.snappy(duration: 0.2)) {
             count += 1
         }
         bumpToday(1)
-        if count >= target {
+        if !isInfinite && count >= target {
             completeRound()
+        } else if isInfinite && count % infiniteRingBeads == 0 {
+            Feedback.complete()
         } else {
             Feedback.tap()
         }
+    }
+
+    /// Sınırsız modda biriken sayıyı Geçmiş'e yazar (sıfırlarken ya da zikir değiştirirken).
+    private func saveInfiniteSession() {
+        guard isInfinite, count > 0 else { return }
+        modelContext.insert(DhikrRecord(name: dhikr.name, arabic: dhikr.arabic, count: count))
     }
 
     private func completeRound() {
@@ -274,6 +305,8 @@ struct CounterView: View {
     }
 
     private func select(_ chosen: Dhikr) {
+        guard chosen.id != selectedKey else { return }
+        saveInfiniteSession()
         selectedKey = chosen.id
         target = chosen.target
         count = 0
@@ -281,13 +314,17 @@ struct CounterView: View {
     }
 
     private func setTarget(_ value: Int) {
-        target = value
-        if count >= value {
+        guard value != target else { return }
+        if value > 0 && count >= value {
+            // Yeni hedef mevcut sayının altında kaldı; birikeni kaydet, sıfırla.
+            saveInfiniteSession()
             count = 0
         }
+        target = value
     }
 
     private func reset() {
+        saveInfiniteSession()
         withAnimation(.snappy(duration: 0.3)) {
             count = 0
         }

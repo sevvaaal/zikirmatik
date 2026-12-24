@@ -6,13 +6,15 @@ struct Dhikr: Identifiable, Hashable {
     let name: String
     let arabic: String
     let meaning: String
+    /// 0 = sınırsız (hedefsiz sayım)
     let target: Int
 }
 
 enum DhikrLibrary {
-    static let defaultKey = "preset:subhanallah"
+    static let defaultKey = "preset:serbest"
 
     static let presets: [Dhikr] = [
+        Dhikr(id: "preset:serbest", name: "Serbest zikir", arabic: "ذِكْرُ اللّٰه", meaning: "Hedef yok, dilediğin kadar çek", target: 0),
         Dhikr(id: "preset:subhanallah", name: "Sübhanallah", arabic: "سُبْحَانَ الله", meaning: "Allah her türlü eksiklikten uzaktır", target: 33),
         Dhikr(id: "preset:elhamdulillah", name: "Elhamdülillah", arabic: "اَلْحَمْدُ لِلّٰهِ", meaning: "Hamd Allah'a mahsustur", target: 33),
         Dhikr(id: "preset:allahuekber", name: "Allahu Ekber", arabic: "اَللّٰهُ أَكْبَر", meaning: "Allah en büyüktür", target: 33),

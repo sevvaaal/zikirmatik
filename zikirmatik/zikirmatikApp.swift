@@ -26,7 +26,9 @@ struct RootView: View {
     @AppStorage(SettingsKey.theme) private var themeRaw = AppTheme.zumrut.rawValue
     @AppStorage(SettingsKey.keepAwake) private var keepAwake = true
     @AppStorage("selectedTab") private var selectedTab = 0
+    @AppStorage("hasSeenGuide") private var hasSeenGuide = false
     @Environment(\.scenePhase) private var scenePhase
+    @State private var isGuidePresented = false
 
     private var palette: Palette { (AppTheme(rawValue: themeRaw) ?? .zumrut).palette }
 
@@ -41,7 +43,16 @@ struct RootView: View {
         .tint(palette.primary)
         .environment(\.palette, palette)
         .environment(\.locale, appLocale)
-        .onAppear { applyIdleTimer() }
+        .fullScreenCover(isPresented: $isGuidePresented, onDismiss: { hasSeenGuide = true }) {
+            GuideView()
+                .environment(\.palette, palette)
+        }
+        .onAppear {
+            applyIdleTimer()
+            if !hasSeenGuide {
+                isGuidePresented = true
+            }
+        }
         .onChange(of: keepAwake) { _, _ in applyIdleTimer() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { applyIdleTimer() }
