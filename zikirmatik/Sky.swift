@@ -69,11 +69,11 @@ enum Sky {
     // SkyTests bunu denetler.
     private static let night = Tone(light: [0xC9D2E8, 0xDADDEC, 0xECE6E6], dark: [0x0A1024, 0x0F1730, 0x161C2E])
     private static let dawn = Tone(light: [0xCFCDE8, 0xEBD2DC, 0xF8DEC9], dark: [0x17163A, 0x332440, 0x462D38])
-    private static let sunrise = Tone(light: [0xD7DDEA, 0xF7DCC8, 0xFBE3B4], dark: [0x1C2740, 0x3D2C3B, 0x4A3226])
+    private static let sunrise = Tone(light: [0xCFDDF2, 0xF3DDE6, 0xFFD9CC], dark: [0x1B2A4E, 0x3A2C52, 0x542C42])
     private static let morning = Tone(light: [0xD5E7F0, 0xEDF1EA, 0xF7F0DF], dark: [0x12283A, 0x172F38, 0x1C2E2C])
     private static let noon = Tone(light: [0xCBE3F0, 0xE3EFF0, 0xF5F0E5], dark: [0x10293D, 0x14303A, 0x18302E])
-    private static let afternoon = Tone(light: [0xD6E6EC, 0xF1EEDD, 0xF8E9CC], dark: [0x162A38, 0x2A2F2E, 0x3A3020])
-    private static let golden = Tone(light: [0xE3DFDD, 0xF9E0BF, 0xFAD3A2], dark: [0x22283A, 0x402D28, 0x4C3016])
+    private static let afternoon = Tone(light: [0xCFE3F2, 0xE9EDF2, 0xFBE9DF], dark: [0x14283F, 0x20304A, 0x352E48])
+    private static let golden = Tone(light: [0xD3DFF2, 0xF6DDE0, 0xFFD2C0], dark: [0x1A2A4C, 0x3B2A4E, 0x562A3C])
     private static let sunset = Tone(light: [0xDBCAE0, 0xF6CAC0, 0xFBCB96], dark: [0x2A1A3C, 0x4E2438, 0x552C18])
     private static let dusk = Tone(light: [0xCECCE8, 0xE0CDE0, 0xF1D3CF], dark: [0x17153A, 0x2C1F45, 0x3F2540])
 
