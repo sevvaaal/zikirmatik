@@ -12,6 +12,17 @@
     {
       "idiom": "universal",
       "scale": "2x"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "tane-lacivert-0-gece.png",
+      "idiom": "universal",
+      "scale": "3x"
     }
   ],
   "info": {

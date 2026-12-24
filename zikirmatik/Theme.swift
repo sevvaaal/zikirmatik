@@ -33,7 +33,7 @@ enum AppTheme: String, CaseIterable, Identifiable {
 
 struct Palette {
     let primary: Color
-    /// Gündüz çizilen tanelerin adı; geceleri her temada ay taşı kullanılır.
+    /// Çizilen tanelerin adı. Koyu görünümde aynı adla, alt tonu temaya uyan ay taşı gelir.
     let beads: String
     let accent = Color(light: 0xB58E2F, dark: 0xD8B75E)
     let background = Color(light: 0xF5F0E5, dark: 0x111512)
@@ -172,7 +172,6 @@ struct BeadGlow: View {
 /// 99'dan büyük hedeflerde taneler orantılı dolar.
 struct BeadRing: View {
     @Environment(\.palette) private var palette
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var total: Int
     var filled: Int
@@ -210,8 +209,7 @@ struct BeadRing: View {
             // Püskülün iki yanında birer tanelik boşluk kalır.
             let step = 2 * Double.pi / (Double(beads) + 0.8)
             let diameter = min(30, radius * 0.23, radius * step * 0.94)
-            let name = colorScheme == .dark ? "aytasi" : palette.beads
-            let images = (0..<Self.kinds).map { context.resolve(Image("tane-\(name)-\($0)")) }
+            let images = (0..<Self.kinds).map { context.resolve(Image("tane-\(palette.beads)-\($0)")) }
 
             func angle(_ index: Double) -> Double { .pi / 2 + (index + 0.9) * step }
 
