@@ -8,39 +8,38 @@ struct GuideView: View {
 
     private struct Page: Identifiable {
         let id: Int
-        let icon: String
         let title: String
         let lines: [String]
     }
 
     private let pages: [Page] = [
-        Page(id: 0, icon: "hand.tap.fill", title: "Hoş geldin", lines: [
+        Page(id: 0, title: "Hoş geldin", lines: [
             "Zikirmatik; zikirlerini sayar, namaz tesbihatını adım adım yaptırır ve her günün kaydını tutar.",
             "Bu kılavuza istediğin zaman Ayarlar'dan dönebilirsin.",
         ]),
-        Page(id: 1, icon: "circle.dotted", title: "Zikir çekmek", lines: [
+        Page(id: 1, title: "Zikir çekmek", lines: [
             "Halkanın olduğu geniş alana dokun; her dokunuş bir tane doldurur.",
             "Sol üstteki isimden zikri, sağ üstteki düğmeden hedefi seç: ∞ sınırsız, 33, 99, 100 ya da kendi sayın.",
             "Başka zikre geçersen sayın kaybolmaz; döndüğünde kaldığın yerden sürer.",
             "Yanlış dokunuşu \"Geri al\" siler. Sağ alttaki ⋯ menüsünden geri sayım, sıfırlama ve elle ekleme.",
             "Ay düğmesi cami modunu açar: ses çıkmaz, ekran kararır, her yere dokunarak sayarsın.",
         ]),
-        Page(id: 2, icon: "plus.circle.fill", title: "Kendi zikrin", lines: [
+        Page(id: 2, title: "Kendi zikrin", lines: [
             "Zikir listesinin altındaki \"Yeni zikir ekle\" ile istediğin zikri kaydet.",
             "Arapçası ve anlamı isteğe bağlı; adı ve hedefi yeter. Hedefi sınırsız da bırakabilirsin.",
             "Düzenlemek ya da silmek için listede sola kaydır.",
         ]),
-        Page(id: 3, icon: "list.number", title: "Namaz tesbihatı", lines: [
+        Page(id: 3, title: "Namaz tesbihatı", lines: [
             "33 Sübhanallah, 33 Elhamdülillah, 33 Allahu Ekber ve tehlil sırayla gelir.",
             "Her adım dolunca kendiliğinden sonrakine geçer; üstteki çubuklar nerede olduğunu gösterir.",
             "Yarım kalırsa kaldığın yerden devam edersin; uzun ara verdiysen önce sorar.",
         ]),
-        Page(id: 4, icon: "book.closed.fill", title: "Esmâ-ül Hüsnâ", lines: [
+        Page(id: 4, title: "Esmâ-ül Hüsnâ", lines: [
             "Allah'ın 99 ismi, her birinin anlamı ve zikir sayısıyla.",
             "Sayı dolunca bir sonraki isme geçer. \"Liste\" düğmesinden arayıp istediğin isme atlayabilirsin.",
             "Başka isme geçersen yarım kalan sayın durur.",
         ]),
-        Page(id: 5, icon: "chart.bar.fill", title: "Geçmiş ve hedef", lines: [
+        Page(id: 5, title: "Geçmiş ve hedef", lines: [
             "Her dokunuş günün toplamına yazılır; tamamlanan turlar ayrıca listelenir.",
             "Günlük hedefini Ayarlar'dan belirle; halka o güne göre dolar, seri kesintisiz günleri sayar.",
             "\"Hedef ekle\" ile 40 günde 10.000 salavat gibi uzun bir hedef koyabilirsin.",
@@ -85,6 +84,7 @@ struct GuideView: View {
                             .animation(.snappy(duration: 0.25), value: page)
                     }
                 }
+                .padding(.top, 14)
                 .padding(.bottom, 20)
                 .accessibilityHidden(true)
 
@@ -119,15 +119,11 @@ struct GuideView: View {
         VStack(spacing: 22) {
             Spacer(minLength: 0)
 
-            ZStack {
-                Circle()
-                    .fill(palette.surface)
-                    .overlay(Circle().stroke(palette.line, lineWidth: 1))
-                Image(systemName: item.icon)
-                    .font(.system(size: 40, weight: .medium))
-                    .foregroundStyle(palette.primary)
-            }
-            .frame(width: 110, height: 110)
+            Image("kilavuz-\(item.id)")
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: 190, maxHeight: 132)
+                .accessibilityHidden(true)
 
             Text(item.title)
                 .font(.serif(.title, .semibold))
