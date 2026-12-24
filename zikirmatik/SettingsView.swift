@@ -217,18 +217,21 @@ struct SettingsView: View {
         } label: {
             VStack(spacing: 8) {
                 ZStack {
-                    Circle()
-                        .fill(theme.primary)
+                    // Resmin çevresinde pay var; taş, çerçevenin içini dolduracak boyda çizilir.
+                    Image("tema-\(theme.rawValue)")
+                        .resizable()
+                        .frame(width: 48, height: 48)
                     if isSelected {
                         Image(systemName: "checkmark")
                             .font(.footnote.weight(.bold))
-                            .foregroundStyle(palette.surface)
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.45), radius: 1.5)
                     }
                 }
                 .frame(width: 38, height: 38)
                 .overlay(
                     Circle().stroke(palette.accent, lineWidth: isSelected ? 2 : 0)
-                        .padding(-3)
+                        .padding(-4)
                 )
                 Text(theme.label)
                     .font(.caption)
