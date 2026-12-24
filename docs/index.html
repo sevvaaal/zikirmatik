@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zikirmatik destek</title>
+<meta name="description" content="Zikirmatik uygulaması için sık sorulan sorular ve iletişim.">
+<link rel="icon" href="icon.png">
+<style>
+:root{--zemin:#f5f0e5;--yuzey:#fcfaf4;--yazi:#1f2724;--soluk:#5f6964;--cizgi:#e2dacb;--ana:#14604b}
+@media(prefers-color-scheme:dark){:root{--zemin:#111512;--yuzey:#1a201d;--yazi:#eee8da;--soluk:#99a39d;--cizgi:#2a322e;--ana:#4fb393}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--zemin);color:var(--yazi);font:17px/1.65 -apple-system,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:48px 20px 72px}
+h1,h2{font-family:ui-serif,"New York",Georgia,serif;line-height:1.25;text-wrap:balance}
+h1{font-size:32px;margin:20px 0 8px}
+h2{font-size:21px;margin:36px 0 8px}
+p,ul{margin:0 0 14px}ul{padding-left:22px}li{margin-bottom:6px}
+a{color:var(--ana);text-underline-offset:3px}
+.ikon{width:84px;height:84px;border-radius:19px;display:block}
+.not{color:var(--soluk)}
+details{background:var(--yuzey);border:1px solid var(--cizgi);border-radius:14px;padding:0 18px;margin-bottom:10px}
+summary{cursor:pointer;padding:14px 0;font-weight:600}
+footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--cizgi);color:var(--soluk);font-size:15px}
+</style>
+</head>
+<body>
+<main>
+<img class="ikon" src="icon.png" alt="">
+<h1>Zikirmatik</h1>
+<p>Tesbih halkalı, sade bir zikir sayacı. Takıldığın bir yer varsa cevabı burada olabilir.</p>
+<h2>Sık sorulanlar</h2>
+<details><summary>Sayacı sıfırladım, geçmişim silindi mi?</summary><p>Hayır. Sıfırlamak yalnızca o zikrin sayacını başa alır. Günlük toplamların Geçmiş sekmesinde durur.</p></details>
+<details><summary>Yeni telefona nasıl geçerim?</summary><p>Ayarlar'dan yedek al, dosyayı yeni telefonuna gönder ve orada Ayarlar'dan geri yükle. Uygulamayı silmeden önce yedek almayı unutma; silince kayıtlar da silinir.</p></details>
+<details><summary>Günlük hatırlatıcı gelmiyor.</summary><p>iPhone'un Ayarlar uygulamasında Bildirimler bölümünden Zikirmatik'e izin verildiğine bak.</p></details>
+<details><summary>Cami modundan nasıl çıkarım?</summary><p>Ekrana basılı tut. Yanlış dokunuşu geri almak için sola kaydır.</p></details>
+<details><summary>Gece yarısından sonra çektiklerim ertesi güne yazılıyor.</summary><p>Ayarlar'da "Gün başlangıcı"nı ileri al. O saate kadar çektiklerin önceki güne yazılır.</p></details>
+<details><summary>Simgem gece değişmiyor.</summary><p>Ana ekranda boş bir yere basılı tut, Düzenle ve Özelleştir'e dokun, Koyu altında Otomatik'i seç.</p></details>
+<h2>İletişim</h2>
+<p>Hata bildirmek ya da öneri yazmak için <a href="https://github.com/sevvaaal/zikirmatik/issues">GitHub'daki sorun sayfasını</a> kullan. Yazdıkların herkese açık görünür, kişisel bilgi ekleme.</p>
+<footer><a href="gizlilik.html">Gizlilik politikası</a></footer>
+</main>
+</body>
+</html>
