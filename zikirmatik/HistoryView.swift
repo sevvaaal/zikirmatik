@@ -52,39 +52,23 @@ struct HistoryView: View {
                             Button {
                                 isClearPresented = true
                             } label: {
-                                Label("Temizle", systemImage: "trash")
+                                HStack(spacing: 6) {
+                                    Image(systemName: "trash")
+                                    Text("Temizle")
+                                }
                             }
                             .buttonStyle(PillButtonStyle())
                         }
                     }
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
-                .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 8, trailing: 4))
 
-                Section {
-                    HStack(spacing: 10) {
-                        StatTile(title: "Bugün", value: "\(todayCount)")
-                        StatTile(title: "Seri", value: "\(streak)", unit: "gün")
-                        StatTile(title: "Toplam", value: "\(totalCount)")
-                    }
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                .listRowSeparator(.hidden)
+                    summaryCard
+                        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
 
-                Section {
-                    goalCard
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                .listRowSeparator(.hidden)
-
-                Section {
                     chartCard
+                        .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                 }
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                 .listRowSeparator(.hidden)
 
                 if groups.isEmpty {
@@ -123,45 +107,90 @@ struct HistoryView: View {
 
     // MARK: - Kartlar
 
-    private var goalCard: some View {
+    /// Bugünün ilerlemesi önde; seri ve toplam altında ikincil bilgi olarak durur.
+    private var summaryCard: some View {
         let progress = dailyGoal > 0 ? min(Double(todayCount) / Double(dailyGoal), 1) : 0
-        return HStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .stroke(palette.line, lineWidth: 6)
-                Circle()
-                    .trim(from: 0, to: progress)
-                    .stroke(palette.accent, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.easeOut(duration: 0.4), value: progress)
-                Text("\(Int(progress * 100))%")
-                    .font(.serif(.caption, .semibold))
-                    .foregroundStyle(palette.ink)
-                    .monospacedDigit()
-            }
-            .frame(width: 60, height: 60)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Günlük hedef")
-                    .font(.serif(.headline, .medium))
-                    .foregroundStyle(palette.ink)
-                Text("\(todayCount) / \(dailyGoal)")
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(palette.muted)
-                if todayCount >= dailyGoal {
-                    Label("Bugünkü hedef tamamlandı", systemImage: "checkmark.seal.fill")
-                        .font(.caption)
-                        .foregroundStyle(palette.accent)
-                } else {
-                    Text("\(dailyGoal - todayCount) zikir kaldı")
-                        .font(.caption)
+        return VStack(spacing: 14) {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Bugün")
+                        .font(.serif(.headline, .medium))
                         .foregroundStyle(palette.muted)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("\(todayCount)")
+                            .font(.serif(.largeTitle, .bold))
+                            .foregroundStyle(palette.ink)
+                        Text("/ \(dailyGoal)")
+                            .font(.serif(.title3, .regular))
+                            .foregroundStyle(palette.muted)
+                    }
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    if todayCount >= dailyGoal {
+                        Label("Günlük hedef tamamlandı", systemImage: "checkmark.seal.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(palette.primary)
+                    } else {
+                        Text("Hedefe \(dailyGoal - todayCount) zikir kaldı")
+                            .font(.subheadline)
+                            .foregroundStyle(palette.muted)
+                    }
                 }
+                Spacer(minLength: 0)
+                ZStack {
+                    Circle()
+                        .stroke(palette.line, lineWidth: 7)
+                    Circle()
+                        .trim(from: 0, to: progress)
+                        .stroke(palette.primary, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(.easeOut(duration: 0.4), value: progress)
+                    Text("%\(Int(progress * 100))")
+                        .font(.serif(.subheadline, .semibold))
+                        .foregroundStyle(palette.ink)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .padding(10)
+                }
+                .frame(width: 76, height: 76)
             }
-            Spacer()
+            .accessibilityElement(children: .combine)
+
+            Rectangle()
+                .fill(palette.line)
+                .frame(height: 1)
+
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    fact("Seri", "\(streak) gün")
+                    Spacer()
+                    fact("Toplam", "\(totalCount)")
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    fact("Seri", "\(streak) gün")
+                    fact("Toplam", "\(totalCount)")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .padding(16)
         .card()
+    }
+
+    private func fact(_ title: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(title)
+                .font(.subheadline)
+                .foregroundStyle(palette.muted)
+            Text(value)
+                .font(.serif(.headline, .semibold))
+                .foregroundStyle(palette.ink)
+                .monospacedDigit()
+        }
+        .fixedSize()
+        .accessibilityElement(children: .combine)
     }
 
     private var chartCard: some View {
@@ -195,6 +224,7 @@ struct HistoryView: View {
                     AxisValueLabel().foregroundStyle(palette.muted)
                 }
             }
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .frame(height: 150)
         }
         .padding(16)

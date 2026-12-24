@@ -50,91 +50,71 @@ struct SettingsView: View {
                     }
                 }
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 0, trailing: 20))
+                .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 16, trailing: 4))
                 .listRowSeparator(.hidden)
 
-                Section("Tema") {
-                    HStack(spacing: 18) {
-                        ForEach(AppTheme.allCases) { theme in
-                            Button {
-                                themeRaw = theme.rawValue
-                            } label: {
-                                ZStack {
-                                    Circle()
-                                        .fill(theme.primary)
-                                        .frame(width: 38, height: 38)
-                                    if selectedTheme == theme {
-                                        Image(systemName: "checkmark")
-                                            .font(.footnote.weight(.bold))
-                                            .foregroundStyle(palette.surface)
-                                    }
-                                }
-                                .overlay(
-                                    Circle().stroke(palette.accent, lineWidth: selectedTheme == theme ? 2 : 0)
-                                        .padding(-3)
-                                )
+                Group {
+                    Section("Tema") {
+                        HStack(alignment: .top, spacing: 0) {
+                            ForEach(AppTheme.allCases) { theme in
+                                themeSwatch(theme)
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(theme.label)
-                            .accessibilityAddTraits(selectedTheme == theme ? .isSelected : [])
                         }
-                        Spacer()
+                        .padding(.vertical, 6)
                     }
-                    .padding(.vertical, 6)
-                }
 
-                Section("Geri bildirim") {
-                    Toggle("Titreşim", isOn: $haptics)
-                    Toggle("Tur tamamlanınca ses", isOn: $completionSound)
-                    Toggle("Her dokunuşta tık sesi", isOn: $tapSound)
-                }
+                    Section("Geri bildirim") {
+                        Toggle("Titreşim", isOn: $haptics)
+                        Toggle("Tur tamamlanınca ses", isOn: $completionSound)
+                        Toggle("Her dokunuşta tık sesi", isOn: $tapSound)
+                    }
 
-                Section {
-                    Toggle("Ekran açık kalsın", isOn: $keepAwake)
-                } footer: {
-                    Text("Zikir çekerken ekran kendiliğinden kararmaz.")
-                }
+                    Section {
+                        Toggle("Ekran açık kalsın", isOn: $keepAwake)
+                    } footer: {
+                        Text("Zikir çekerken ekran kendiliğinden kararmaz.")
+                    }
 
-                Section {
-                    Picker("Günlük hedef", selection: $dailyGoal) {
-                        ForEach(goalOptions, id: \.self) { goal in
-                            Text("\(goal)").tag(goal)
+                    Section {
+                        Picker("Günlük hedef", selection: $dailyGoal) {
+                            ForEach(goalOptions, id: \.self) { goal in
+                                Text("\(goal)").tag(goal)
+                            }
+                        }
+                    } footer: {
+                        Text("Geçmiş sekmesindeki halka bu sayıya göre dolar.")
+                    }
+
+                    Section {
+                        Toggle("Günlük hatırlatıcı", isOn: $reminderEnabled)
+                        if reminderEnabled {
+                            DatePicker("Saat", selection: reminderTime, displayedComponents: .hourAndMinute)
+                                .environment(\.locale, appLocale)
+                        }
+                    } footer: {
+                        Text("Her gün seçtiğin saatte bir bildirim gelir.")
+                    }
+
+                    Section("Yardım") {
+                        Button {
+                            isGuidePresented = true
+                        } label: {
+                            Label("Kullanım kılavuzu", systemImage: "book")
                         }
                     }
-                } footer: {
-                    Text("Geçmiş sekmesindeki ilerleme halkası ve seri bu hedefe göre hesaplanır.")
-                }
 
-                Section {
-                    Toggle("Günlük hatırlatıcı", isOn: $reminderEnabled)
-                    if reminderEnabled {
-                        DatePicker("Saat", selection: reminderTime, displayedComponents: .hourAndMinute)
-                            .environment(\.locale, appLocale)
-                    }
-                } footer: {
-                    Text("Her gün seçtiğin saatte bir bildirim gelir.")
-                }
-
-                Section("Yardım") {
-                    Button {
-                        isGuidePresented = true
-                    } label: {
-                        Label("Kullanım kılavuzu", systemImage: "book")
+                    Section {
+                        Button(role: .destructive) {
+                            isClearPresented = true
+                        } label: {
+                            Label("Tüm verileri sil", systemImage: "trash")
+                        }
+                    } footer: {
+                        Text("Tur kayıtları, günlük toplamlar ve eklediğin zikirler silinir. Ayarlar korunur.")
                     }
                 }
-
-                Section {
-                    Button(role: .destructive) {
-                        isClearPresented = true
-                    } label: {
-                        Label("Tüm verileri sil", systemImage: "trash")
-                    }
-                } footer: {
-                    Text("Tur kayıtları, günlük toplamlar ve eklediğin zikirler silinir. Ayarlar korunur.")
-                }
-
+                .listRowBackground(palette.surface)
             }
-            .listRowBackground(palette.surface)
             .scrollContentBackground(.hidden)
             .contentMargins(.top, 0, for: .scrollContent)
             .background(palette.background)
@@ -156,6 +136,41 @@ struct SettingsView: View {
             .onChange(of: reminderMinutes) { _, _ in syncReminder() }
         }
         .tint(palette.primary)
+    }
+
+    private func themeSwatch(_ theme: AppTheme) -> some View {
+        let isSelected = selectedTheme == theme
+        return Button {
+            themeRaw = theme.rawValue
+        } label: {
+            VStack(spacing: 8) {
+                ZStack {
+                    Circle()
+                        .fill(theme.primary)
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .font(.footnote.weight(.bold))
+                            .foregroundStyle(palette.surface)
+                    }
+                }
+                .frame(width: 38, height: 38)
+                .overlay(
+                    Circle().stroke(palette.accent, lineWidth: isSelected ? 2 : 0)
+                        .padding(-3)
+                )
+                Text(theme.label)
+                    .font(.caption)
+                    .foregroundStyle(isSelected ? palette.ink : palette.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(theme.label)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func syncReminder() {

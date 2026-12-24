@@ -179,20 +179,24 @@ struct CounterView: View {
             BeadRing(total: ringTotal, filled: ringFilled)
                 .padding(22)
 
-            VStack(spacing: 2) {
-                Text("\(displayed)")
-                    .font(.serifSize(counterSize, .bold))
-                    .foregroundStyle(palette.ink)
-                    .monospacedDigit()
-                    .contentTransition(.numericText(countsDown: isCountdown && !isInfinite))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                Text(isInfinite ? "sınırsız" : (isCountdown ? "kaldı" : "/ \(target)"))
-                    .font(.serif(.footnote, .regular))
-                    .foregroundStyle(palette.muted)
-                    .monospacedDigit()
+            GeometryReader { geo in
+                VStack(spacing: 2) {
+                    Text("\(displayed)")
+                        .font(.serifSize(min(counterSize, geo.size.width * 0.3), .bold))
+                        .foregroundStyle(palette.ink)
+                        .monospacedDigit()
+                        .contentTransition(.numericText(countsDown: isCountdown && !isInfinite))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                    Text(isInfinite ? "sınırsız" : (isCountdown ? "kaldı" : "/ \(target)"))
+                        .font(.serif(.footnote, .regular))
+                        .foregroundStyle(palette.muted)
+                        .monospacedDigit()
+                }
+                .padding(.horizontal, 66)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding(.horizontal, 56)
         }
         .aspectRatio(1, contentMode: .fit)
         .frame(maxWidth: 380)

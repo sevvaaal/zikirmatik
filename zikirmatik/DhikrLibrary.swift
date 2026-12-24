@@ -24,7 +24,7 @@ enum DhikrLibrary {
         Dhikr(id: "preset:subhanallahivebihamdihi", name: "Sübhânallâhi ve bihamdihî", arabic: "سُبْحَانَ اللهِ وَبِحَمْدِهِ", meaning: "Allah'ı hamd ile tesbih ederim", target: 100),
         Dhikr(id: "preset:lahavle", name: "Lâ havle ve lâ kuvvete illâ billâh", arabic: "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِالله", meaning: "Güç ve kuvvet ancak Allah'a aittir", target: 100),
         Dhikr(id: "preset:hasbunallah", name: "Hasbünallâhü ve ni'mel vekîl", arabic: "حَسْبُنَا اللهُ وَنِعْمَ الْوَكِيل", meaning: "Allah bize yeter, O ne güzel vekildir", target: 100),
-        Dhikr(id: "preset:bismillah", name: "Bismillâhirrahmânirrahîm", arabic: "بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيم", meaning: "Rahmân ve Rahîm olan Allah'ın adıyla", target: 21),
+        Dhikr(id: "preset:bismillah", name: "Bismillâhir\u{00AD}rahmânirrahîm", arabic: "بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيم", meaning: "Rahmân ve Rahîm olan Allah'ın adıyla", target: 21),
     ]
 
     static func key(for custom: CustomDhikr) -> String {

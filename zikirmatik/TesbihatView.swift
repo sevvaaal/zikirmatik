@@ -40,6 +40,8 @@ struct TesbihatView: View {
                     title
                         .padding(.top, 22)
                         .padding(.horizontal, 28)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .layoutPriority(1)
 
                     tapArea
 
@@ -64,8 +66,8 @@ struct TesbihatView: View {
                 Text("Namaz Tesbihatı")
                     .font(.serif(.title2, .semibold))
                     .foregroundStyle(palette.ink)
-                Text("33 · 33 · 33 · Tehlil")
-                    .font(.caption)
+                Text(isFinished ? "Tamamlandı" : "Adım \(step + 1) / \(steps.count)")
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(palette.muted)
             }
             Spacer()
@@ -108,6 +110,11 @@ struct TesbihatView: View {
                 .lineLimit(3)
                 .minimumScaleFactor(0.6)
 
+            Text(current.name)
+                .font(.serif(.title3, .semibold))
+                .foregroundStyle(palette.primary)
+                .multilineTextAlignment(.center)
+
             OrnamentDivider()
 
             Text(current.meaning)
@@ -115,8 +122,8 @@ struct TesbihatView: View {
                 .italic()
                 .foregroundStyle(palette.muted)
                 .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .minimumScaleFactor(0.8)
+                .lineLimit(5)
+                .minimumScaleFactor(0.7)
         }
     }
 
@@ -125,16 +132,20 @@ struct TesbihatView: View {
             BeadRing(total: current.target, filled: count)
                 .padding(22)
 
-            VStack(spacing: 2) {
-                Text("\(count)")
-                    .font(.serifSize(counterSize, .bold))
-                    .foregroundStyle(palette.ink)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                Text("/ \(current.target)")
-                    .font(.serif(.footnote, .regular))
-                    .foregroundStyle(palette.muted)
-                    .monospacedDigit()
+            GeometryReader { geo in
+                VStack(spacing: 2) {
+                    Text("\(count)")
+                        .font(.serifSize(min(counterSize, geo.size.width * 0.3), .bold))
+                        .foregroundStyle(palette.ink)
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                    Text("/ \(current.target)")
+                        .font(.serif(.footnote, .regular))
+                        .foregroundStyle(palette.muted)
+                        .monospacedDigit()
+                }
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .aspectRatio(1, contentMode: .fit)
@@ -157,13 +168,6 @@ struct TesbihatView: View {
             }
             .buttonStyle(PillButtonStyle())
             .disabled(count == 0)
-
-            Spacer()
-
-            Text("Adım \(step + 1) / \(steps.count)")
-                .font(.serif(.subheadline))
-                .foregroundStyle(palette.ink)
-                .monospacedDigit()
 
             Spacer()
 

@@ -37,7 +37,7 @@ struct Palette {
     let background = Color(light: 0xF5F0E5, dark: 0x111512)
     let surface = Color(light: 0xFCFAF4, dark: 0x1A201D)
     let ink = Color(light: 0x1F2724, dark: 0xEEE8DA)
-    let muted = Color(light: 0x6E7873, dark: 0x99A39D)
+    let muted = Color(light: 0x5F6964, dark: 0x99A39D)
     let line = Color(light: 0xE2DACB, dark: 0x2A322E)
 }
 
@@ -164,7 +164,7 @@ struct BeadRing: View {
                 filledBeads = Int((Double(filled) / Double(total) * Double(beads)).rounded(.down))
             }
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let radius = min(size.width, size.height) / 2 - 30
+            let radius = min(size.width, size.height) / 2 - 36
             let circumference = 2 * .pi * radius
             let diameter = min(15, circumference / CGFloat(beads) * 0.72)
 
@@ -184,7 +184,7 @@ struct BeadRing: View {
             }
 
             // İmame: en tepedeki uzun tane
-            let imameRect = CGRect(x: center.x - diameter * 0.45, y: center.y - radius - diameter * 1.9, width: diameter * 0.9, height: diameter * 1.6)
+            let imameRect = CGRect(x: center.x - diameter * 0.45, y: center.y - radius - diameter * 2.3, width: diameter * 0.9, height: diameter * 1.6)
             context.fill(Path(roundedRect: imameRect, cornerRadius: diameter * 0.45), with: .color(palette.accent))
         }
         .accessibilityHidden(true)
@@ -200,8 +200,11 @@ struct PillButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.serif(.subheadline, .medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
+            .frame(minWidth: 44, minHeight: 44)
             .foregroundStyle(prominent ? palette.surface : palette.primary)
             .background(
                 Capsule().fill(prominent ? palette.primary : palette.surface)
@@ -231,36 +234,6 @@ struct CardModifier: ViewModifier {
 
 extension View {
     func card() -> some View { modifier(CardModifier()) }
-}
-
-/// Geçmiş ekranındaki istatistik kutusu.
-struct StatTile: View {
-    @Environment(\.palette) private var palette
-    let title: String
-    let value: String
-    var unit: String? = nil
-
-    var body: some View {
-        VStack(spacing: 4) {
-            Text(value)
-                .font(.serif(.title, .semibold))
-                .foregroundStyle(palette.ink)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            HStack(spacing: 3) {
-                Text(title)
-                if let unit {
-                    Text(unit)
-                }
-            }
-            .font(.caption)
-            .foregroundStyle(palette.muted)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 14)
-        .card()
-    }
 }
 
 /// Sekmelerin tepesindeki ortak başlık: serif başlık, altında kısa açıklama, sağda isteğe bağlı eylem.

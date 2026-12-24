@@ -95,20 +95,24 @@ struct EsmaulHusnaView: View {
             BeadRing(total: current.zikirSayisi, filled: esmaCount)
                 .padding(22)
 
-            VStack(spacing: 2) {
-                Text("\(esmaCount)")
-                    .font(.serifSize(counterSize, .bold))
-                    .foregroundStyle(palette.ink)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                Text("/ \(current.zikirSayisi)")
-                    .font(.serif(.footnote, .regular))
-                    .foregroundStyle(palette.muted)
-                    .monospacedDigit()
+            GeometryReader { geo in
+                VStack(spacing: 2) {
+                    Text("\(esmaCount)")
+                        .font(.serifSize(min(counterSize, geo.size.width * 0.3), .bold))
+                        .foregroundStyle(palette.ink)
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                    Text("/ \(current.zikirSayisi)")
+                        .font(.serif(.footnote, .regular))
+                        .foregroundStyle(palette.muted)
+                        .monospacedDigit()
+                }
+                .padding(.horizontal, 56)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding(.horizontal, 56)
         }
         .aspectRatio(1, contentMode: .fit)
         .frame(maxWidth: 380)
@@ -231,7 +235,7 @@ struct EsmaulHusnaListView: View {
         let query = searchText.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return esmaulHusnaList }
         return esmaulHusnaList.filter {
-            $0.name.localizedCaseInsensitiveContains(query) || $0.meaning.localizedCaseInsensitiveContains(query)
+            $0.name.localizedStandardContains(query) || $0.meaning.localizedStandardContains(query)
         }
     }
 
@@ -279,6 +283,11 @@ struct EsmaulHusnaListView: View {
             }
             .scrollContentBackground(.hidden)
             .background(palette.background)
+            .overlay {
+                if filtered.isEmpty {
+                    ContentUnavailableView("Sonuç yok", systemImage: "magnifyingglass", description: Text("Farklı bir isim ya da anlam dene."))
+                }
+            }
             .searchable(text: $searchText, prompt: "İsim veya anlam ara")
             .navigationTitle("99 İsim")
             .navigationBarTitleDisplayMode(.inline)

@@ -33,6 +33,7 @@ struct DhikrPickerView: View {
                         Label("Yeni zikir ekle", systemImage: "plus.circle.fill")
                             .font(.serif(.body, .medium))
                     }
+                    .listRowBackground(palette.surface)
                 } header: {
                     Text("Kendi zikirlerin")
                 } footer: {
@@ -41,7 +42,6 @@ struct DhikrPickerView: View {
                     }
                 }
             }
-            .listRowBackground(palette.surface)
             .scrollContentBackground(.hidden)
             .background(palette.background)
             .navigationTitle("Zikir seç")
@@ -141,28 +141,30 @@ struct AddDhikrView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Zikir") {
-                    TextField("Adı (örn. Yâ Latîf)", text: $name)
-                        .focused($focused, equals: .name)
-                        .submitLabel(.next)
-                        .onSubmit { focused = .arabic }
-                    TextField("Arapçası (isteğe bağlı)", text: $arabic)
-                        .focused($focused, equals: .arabic)
-                        .multilineTextAlignment(.trailing)
-                        .submitLabel(.next)
-                        .onSubmit { focused = .meaning }
-                    TextField("Anlamı (isteğe bağlı)", text: $meaning)
-                        .focused($focused, equals: .meaning)
-                        .submitLabel(.next)
-                        .onSubmit { focused = .target }
+                Group {
+                    Section("Zikir") {
+                        TextField("Adı (örn. Yâ Latîf)", text: $name)
+                            .focused($focused, equals: .name)
+                            .submitLabel(.next)
+                            .onSubmit { focused = .arabic }
+                        TextField("Arapçası (isteğe bağlı)", text: $arabic)
+                            .focused($focused, equals: .arabic)
+                            .multilineTextAlignment(.trailing)
+                            .submitLabel(.next)
+                            .onSubmit { focused = .meaning }
+                        TextField("Anlamı (isteğe bağlı)", text: $meaning)
+                            .focused($focused, equals: .meaning)
+                            .submitLabel(.next)
+                            .onSubmit { focused = .target }
+                    }
+                    Section("Hedef") {
+                        TextField("Tur başına sayı", text: $targetText)
+                            .keyboardType(.numberPad)
+                            .focused($focused, equals: .target)
+                    }
                 }
-                Section("Hedef") {
-                    TextField("Tur başına sayı", text: $targetText)
-                        .keyboardType(.numberPad)
-                        .focused($focused, equals: .target)
-                }
+                .listRowBackground(palette.surface)
             }
-            .listRowBackground(palette.surface)
             .scrollContentBackground(.hidden)
             .background(palette.background)
             .navigationTitle("Yeni zikir")
