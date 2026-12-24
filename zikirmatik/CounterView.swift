@@ -12,6 +12,8 @@ struct CounterView: View {
     @AppStorage("selectedDhikrKey") private var selectedKey = DhikrLibrary.defaultKey
     @AppStorage("target") private var target = 0
     @AppStorage("isCountdown") private var isCountdown = false
+    /// Seçili olmayan zikirlerin kaldığı yer.
+    @AppStorage(DhikrProgress.storageKey) private var progressData = Data()
 
     @State private var todayStat: DailyStat?
     /// Son tamamlanan turun kaydı; tur geri alınırsa Geçmiş'ten silinir.
@@ -35,6 +37,14 @@ struct CounterView: View {
     private var ringFilled: Int {
         guard isInfinite else { return count }
         return count == 0 ? 0 : ((count - 1) % infiniteRingBeads) + 1
+    }
+    /// Kayıtlı ilerlemeler, seçili zikrin o anki durumuyla birlikte.
+    private var allProgress: [String: DhikrProgress] {
+        var all = DhikrProgress.decode(progressData)
+        // Dolmuş tur zaten kaydedildi; dönüşte yeni turdan başlanır.
+        let isRoundFull = !isInfinite && count >= target
+        all[selectedKey] = DhikrProgress(count: isRoundFull ? 0 : count, rounds: rounds, target: target)
+        return all
     }
     private var todayCount: Int {
         guard let first = stats.first, Calendar.current.isDateInToday(first.day) else { return 0 }
@@ -63,9 +73,13 @@ struct CounterView: View {
             }
         }
         .sheet(isPresented: $isPickerPresented) {
-            DhikrPickerView(selectedKey: selectedKey) { chosen in
-                select(chosen)
-            }
+            DhikrPickerView(
+                selectedKey: selectedKey,
+                progress: allProgress,
+                onSelect: select,
+                onEdit: applyEdit,
+                onDelete: forget
+            )
         }
         .alert("Özel hedef", isPresented: $isTargetPromptPresented) {
             TextField("Sayı", text: $targetInput)
@@ -275,7 +289,7 @@ struct CounterView: View {
         }
     }
 
-    /// Sınırsız modda biriken sayıyı Geçmiş'e yazar (sıfırlarken ya da zikir değiştirirken).
+    /// Sınırsız modda biriken sayıyı Geçmiş'e yazar (sıfırlarken ya da sayının altında bir hedef seçilince).
     private func saveInfiniteSession() {
         guard isInfinite, count > 0 else { return }
         modelContext.insert(DhikrRecord(name: dhikr.name, arabic: dhikr.arabic, count: count))
@@ -288,8 +302,10 @@ struct CounterView: View {
         modelContext.insert(record)
         lastRecord = record
         // Dolu halka kısa süre görünsün, sonra yeni tura sıfırlansın.
+        let finishedKey = selectedKey
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-            if count >= target {
+            // Bu arada başka zikre geçildiyse onun sayısına dokunma.
+            if selectedKey == finishedKey && !isInfinite && count >= target {
                 withAnimation(.snappy(duration: 0.3)) {
                     count = 0
                 }
@@ -320,11 +336,53 @@ struct CounterView: View {
 
     private func select(_ chosen: Dhikr) {
         guard chosen.id != selectedKey else { return }
-        saveInfiniteSession()
-        selectedKey = chosen.id
-        target = chosen.target
-        count = 0
-        rounds = 0
+        let all = allProgress
+        progressData = DhikrProgress.encode(all)
+        open(chosen, from: all[chosen.id])
+    }
+
+    private func open(_ dhikr: Dhikr, from saved: DhikrProgress?) {
+        selectedKey = dhikr.id
+        target = saved?.target ?? dhikr.target
+        count = saved?.count ?? 0
+        rounds = saved?.rounds ?? 0
+        lastRecord = nil
+    }
+
+    /// Düzenlenen zikrin hedefi değiştiyse kalınan yeri yeni hedefe uydurur.
+    private func applyEdit(from old: Dhikr, to new: Dhikr) {
+        guard old.target != new.target else { return }
+        if new.id == selectedKey {
+            setTarget(new.target)
+            return
+        }
+        var all = DhikrProgress.decode(progressData)
+        guard var saved = all[new.id] else { return }
+        if new.target > 0 && saved.count >= new.target {
+            saveInfinite(saved, of: old)
+            saved.count = 0
+        }
+        saved.target = new.target
+        all[new.id] = saved
+        progressData = DhikrProgress.encode(all)
+    }
+
+    /// Silinen zikrin kaldığı yeri de siler; seçiliyse varsayılan zikre döner.
+    private func forget(_ dhikr: Dhikr) {
+        var all = allProgress
+        if let saved = all.removeValue(forKey: dhikr.id) {
+            saveInfinite(saved, of: dhikr)
+        }
+        progressData = DhikrProgress.encode(all)
+        if dhikr.id == selectedKey {
+            let fallback = DhikrLibrary.resolve(DhikrLibrary.defaultKey, customs: [])
+            open(fallback, from: all[fallback.id])
+        }
+    }
+
+    private func saveInfinite(_ saved: DhikrProgress, of dhikr: Dhikr) {
+        guard saved.target <= 0, saved.count > 0 else { return }
+        modelContext.insert(DhikrRecord(name: dhikr.name, arabic: dhikr.arabic, count: saved.count))
     }
 
     private func setTarget(_ value: Int) {

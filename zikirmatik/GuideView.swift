@@ -21,12 +21,13 @@ struct GuideView: View {
         Page(id: 1, icon: "circle.dotted", title: "Zikir çekmek", lines: [
             "Halkanın olduğu geniş alana dokun; her dokunuş bir tane doldurur.",
             "Sol üstteki isimden zikri, sağ üstteki düğmeden hedefi seç: ∞ sınırsız, 33, 99, 100 ya da kendi sayın.",
+            "Başka zikre geçersen sayın kaybolmaz; döndüğünde kaldığın yerden sürer.",
             "Yanlış dokunuşu \"Geri al\" siler. Sağ alttaki ⋯ menüsünden geri sayım ve sıfırlama.",
         ]),
         Page(id: 2, icon: "plus.circle.fill", title: "Kendi zikrin", lines: [
             "Zikir listesinin altındaki \"Yeni zikir ekle\" ile istediğin zikri kaydet.",
-            "Arapçası ve anlamı isteğe bağlı; sadece adı ve tur başına sayısı yeter.",
-            "Silmek için listede sola kaydır.",
+            "Arapçası ve anlamı isteğe bağlı; adı ve hedefi yeter. Hedefi sınırsız da bırakabilirsin.",
+            "Düzenlemek ya da silmek için listede sola kaydır.",
         ]),
         Page(id: 3, icon: "list.number", title: "Namaz tesbihatı", lines: [
             "33 Sübhanallah, 33 Elhamdülillah, 33 Allahu Ekber ve tehlil sırayla gelir.",

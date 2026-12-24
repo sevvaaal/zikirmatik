@@ -73,7 +73,7 @@ struct HistoryView: View {
 
                 if groups.isEmpty {
                     Section("Kayıtlar") {
-                        Text("Henüz kayıt yok. Hedefe ulaşınca, sınırsız modda ise sayacı sıfırlayınca ya da zikir değiştirince burada görünür.")
+                        Text("Henüz kayıt yok. Hedefe ulaşınca, sınırsız modda ise sayacı sıfırlayınca burada görünür.")
                             .font(.subheadline)
                             .foregroundStyle(palette.muted)
                             .listRowBackground(palette.surface)

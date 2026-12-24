@@ -32,7 +32,8 @@ Zikirlerini sayar, namaz tesbihatını adım adım yaptırır, her günün kayd�
 
 **Zikir**
 - Her dokunuşta bir tanesi dolan tesbih halkası
-- Arapçası ve anlamıyla hazır zikirler, istersen kendi zikrini ekleme
+- Arapçası ve anlamıyla hazır zikirler, istersen kendi zikrini ekleme ve düzenleme
+- Her zikir kaldığı yeri hatırlar; başka zikre geçip dönünce sayın durur
 - 33, 99, 100, 500, 1000, özel sayı ya da sınırsız hedef
 - İleri veya geri sayım, yanlış dokunuş için geri alma
 

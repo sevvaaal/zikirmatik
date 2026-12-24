@@ -199,6 +199,7 @@ struct SettingsView: View {
         UserDefaults.standard.set(0, forKey: "tesbihatCompleted")
         UserDefaults.standard.set(DhikrLibrary.defaultKey, forKey: "selectedDhikrKey")
         UserDefaults.standard.set(0, forKey: "target")
+        UserDefaults.standard.removeObject(forKey: DhikrProgress.storageKey)
     }
 
     private func openSystemSettings() {

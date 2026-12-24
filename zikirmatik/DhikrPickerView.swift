@@ -8,9 +8,13 @@ struct DhikrPickerView: View {
     @Query(sort: \CustomDhikr.createdAt) private var customs: [CustomDhikr]
 
     let selectedKey: String
+    let progress: [String: DhikrProgress]
     let onSelect: (Dhikr) -> Void
+    let onEdit: (_ old: Dhikr, _ new: Dhikr) -> Void
+    let onDelete: (Dhikr) -> Void
 
     @State private var isAddPresented = false
+    @State private var editing: CustomDhikr?
 
     var body: some View {
         NavigationStack {
@@ -24,8 +28,25 @@ struct DhikrPickerView: View {
                 Section {
                     ForEach(customs) { custom in
                         row(DhikrLibrary.dhikr(for: custom))
+                            .swipeActions(edge: .trailing) {
+                                Button("Sil", role: .destructive) { delete(custom) }
+                                    .tint(.red)
+                                Button("Düzenle") { editing = custom }
+                                    .tint(palette.primary)
+                            }
+                            .contextMenu {
+                                Button {
+                                    editing = custom
+                                } label: {
+                                    Label("Düzenle", systemImage: "pencil")
+                                }
+                                Button(role: .destructive) {
+                                    delete(custom)
+                                } label: {
+                                    Label("Sil", systemImage: "trash")
+                                }
+                            }
                     }
-                    .onDelete(perform: deleteCustoms)
 
                     Button {
                         isAddPresented = true
@@ -38,7 +59,7 @@ struct DhikrPickerView: View {
                     Text("Kendi zikirlerin")
                 } footer: {
                     if !customs.isEmpty {
-                        Text("Silmek için sola kaydır.")
+                        Text("Düzenlemek ya da silmek için sola kaydır.")
                     }
                 }
             }
@@ -52,9 +73,14 @@ struct DhikrPickerView: View {
                 }
             }
             .sheet(isPresented: $isAddPresented) {
-                AddDhikrView { created in
+                DhikrFormView { _, created in
                     onSelect(created)
                     dismiss()
+                }
+            }
+            .sheet(item: $editing) { custom in
+                DhikrFormView(editing: custom) { old, updated in
+                    if let old { onEdit(old, updated) }
                 }
             }
         }
@@ -87,15 +113,7 @@ struct DhikrPickerView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
                     }
-                    if dhikr.target > 0 {
-                        Text("\(dhikr.target)")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(palette.muted)
-                    } else {
-                        Image(systemName: "infinity")
-                            .font(.caption)
-                            .foregroundStyle(palette.muted)
-                    }
+                    countLabel(dhikr)
                 }
                 if dhikr.id == selectedKey {
                     Image(systemName: "checkmark")
@@ -109,30 +127,69 @@ struct DhikrPickerView: View {
         .listRowBackground(palette.surface)
     }
 
-    private func deleteCustoms(at offsets: IndexSet) {
-        for index in offsets {
-            modelContext.delete(customs[index])
+    /// Hedef; yarım kalan sayım varsa "20 / 33" biçiminde kalınan yer.
+    private func countLabel(_ dhikr: Dhikr) -> some View {
+        let saved = progress[dhikr.id]
+        let target = saved?.target ?? dhikr.target
+        let count = saved?.count ?? 0
+        return HStack(spacing: 3) {
+            if count > 0 {
+                Text("\(count)")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(palette.primary)
+                Text("/")
+            }
+            if target > 0 {
+                Text("\(target)")
+            } else {
+                Image(systemName: "infinity")
+            }
         }
+        .font(.caption.monospacedDigit())
+        .foregroundStyle(palette.muted)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel((count > 0 ? "\(count) çekildi, " : "") + (target > 0 ? "hedef \(target)" : "sınırsız"))
+    }
+
+    private func delete(_ custom: CustomDhikr) {
+        onDelete(DhikrLibrary.dhikr(for: custom))
+        modelContext.delete(custom)
     }
 }
 
-struct AddDhikrView: View {
+/// Yeni zikir ekleme ve var olanı düzenleme formu.
+struct DhikrFormView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(\.palette) private var palette
 
-    let onSave: (Dhikr) -> Void
+    private let editing: CustomDhikr?
+    /// Düzenlemede ilk değer zikrin eski hâlidir, yeni eklemede nil gelir.
+    private let onSave: (_ old: Dhikr?, _ saved: Dhikr) -> Void
 
-    @State private var name = ""
-    @State private var arabic = ""
-    @State private var meaning = ""
-    @State private var targetText = "33"
+    @State private var name: String
+    @State private var arabic: String
+    @State private var meaning: String
+    @State private var isInfinite: Bool
+    @State private var targetText: String
     @FocusState private var focused: Field?
+
+    init(editing: CustomDhikr? = nil, onSave: @escaping (_ old: Dhikr?, _ saved: Dhikr) -> Void) {
+        self.editing = editing
+        self.onSave = onSave
+        let target = editing?.target ?? 33
+        _name = State(initialValue: editing?.name ?? "")
+        _arabic = State(initialValue: editing?.arabic ?? "")
+        _meaning = State(initialValue: editing?.meaning ?? "")
+        _isInfinite = State(initialValue: target <= 0)
+        _targetText = State(initialValue: target > 0 ? "\(target)" : "33")
+    }
 
     private enum Field { case name, arabic, meaning, target }
 
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var targetValue: Int? {
+        if isInfinite { return 0 }
         guard let value = Int(targetText), value > 0 else { return nil }
         return value
     }
@@ -155,19 +212,25 @@ struct AddDhikrView: View {
                         TextField("Anlamı (isteğe bağlı)", text: $meaning)
                             .focused($focused, equals: .meaning)
                             .submitLabel(.next)
-                            .onSubmit { focused = .target }
+                            .onSubmit { focused = isInfinite ? nil : .target }
                     }
                     Section("Hedef") {
-                        TextField("Tur başına sayı", text: $targetText)
-                            .keyboardType(.numberPad)
-                            .focused($focused, equals: .target)
+                        Toggle("Sınırsız", isOn: $isInfinite)
+                        if !isInfinite {
+                            LabeledContent("Tur başına") {
+                                TextField("Sayı", text: $targetText)
+                                    .keyboardType(.numberPad)
+                                    .multilineTextAlignment(.trailing)
+                                    .focused($focused, equals: .target)
+                            }
+                        }
                     }
                 }
                 .listRowBackground(palette.surface)
             }
             .scrollContentBackground(.hidden)
             .background(palette.background)
-            .navigationTitle("Yeni zikir")
+            .navigationTitle(editing == nil ? "Yeni zikir" : "Zikri düzenle")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -178,21 +241,28 @@ struct AddDhikrView: View {
                         .disabled(!canSave)
                 }
             }
-            .onAppear { focused = .name }
+            .onAppear { if editing == nil { focused = .name } }
         }
         .tint(palette.primary)
     }
 
     private func save() {
         guard let targetValue else { return }
-        let custom = CustomDhikr(
-            name: trimmedName,
-            arabic: arabic.trimmingCharacters(in: .whitespacesAndNewlines),
-            meaning: meaning.trimmingCharacters(in: .whitespacesAndNewlines),
-            target: targetValue
-        )
-        modelContext.insert(custom)
-        onSave(DhikrLibrary.dhikr(for: custom))
+        let trimmedArabic = arabic.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedMeaning = meaning.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if let editing {
+            let old = DhikrLibrary.dhikr(for: editing)
+            editing.name = trimmedName
+            editing.arabic = trimmedArabic
+            editing.meaning = trimmedMeaning
+            editing.target = targetValue
+            onSave(old, DhikrLibrary.dhikr(for: editing))
+        } else {
+            let custom = CustomDhikr(name: trimmedName, arabic: trimmedArabic, meaning: trimmedMeaning, target: targetValue)
+            modelContext.insert(custom)
+            onSave(nil, DhikrLibrary.dhikr(for: custom))
+        }
         dismiss()
     }
 }

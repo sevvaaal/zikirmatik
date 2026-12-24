@@ -32,7 +32,7 @@ enum DhikrLibrary {
     }
 
     static func dhikr(for custom: CustomDhikr) -> Dhikr {
-        Dhikr(id: key(for: custom), name: custom.name, arabic: custom.arabic, meaning: custom.meaning, target: max(custom.target, 1))
+        Dhikr(id: key(for: custom), name: custom.name, arabic: custom.arabic, meaning: custom.meaning, target: max(custom.target, 0))
     }
 
     /// Seçili anahtarı çözer; silinmiş bir özel zikre işaret ediyorsa varsayılana döner.

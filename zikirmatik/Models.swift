@@ -48,3 +48,21 @@ final class DailyStat {
         self.count = count
     }
 }
+
+/// Bir zikrin kaldığı yer; başka zikre geçilip dönülünce buradan devam edilir.
+struct DhikrProgress: Codable, Equatable {
+    static let storageKey = "dhikrProgress"
+
+    var count: Int
+    var rounds: Int
+    /// 0 = sınırsız
+    var target: Int
+
+    static func decode(_ data: Data) -> [String: DhikrProgress] {
+        (try? JSONDecoder().decode([String: DhikrProgress].self, from: data)) ?? [:]
+    }
+
+    static func encode(_ all: [String: DhikrProgress]) -> Data {
+        (try? JSONEncoder().encode(all)) ?? Data()
+    }
+}
