@@ -4,15 +4,15 @@ Köşeli parantezdeki sayılar Apple'ın karakter sınırı.
 
 ## Ad [30]
 
-Zikirmatik: Tesbih ve Esmâ
+Zikirmatik: Zikir ve Tesbihat
 
 Yedekler (ad alınmışsa):
-- Zikirmatik: Zikir ve Tesbihat
+- Zikirmatik: Tesbih ve Esmâ
 - Tesbihim: Zikirmatik
 
 ## Alt başlık [30]
 
-Zikir sayacı, namaz tesbihatı
+Esmâül Hüsnâ, dijital tesbih
 
 ## Tanıtım metni [170]
 
@@ -20,7 +20,7 @@ Zikirlerini el çizimi bir tesbihle say. Namaz tesbihatı adım adım ilerler, s
 
 ## Anahtar kelimeler [100]
 
-tespih,dijital,sayaç,esmaül,hüsna,salavat,istiğfar,sübhanallah,tehlil,çetele,hatırlatıcı,dhikr,islam
+tespih,sayaç,sayacı,namaz,dua,esma,salavat,istiğfar,sübhanallah,tehlil,çetele,hatırlatıcı,islam
 
 ## Açıklama [4000]
 
