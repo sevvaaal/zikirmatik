@@ -23,17 +23,23 @@ struct SkyTests {
     @Test("Yazılar yılın her döneminde, her saatte ve her temada okunur", arguments: [1, 80, 172, 265, 355])
     func textIsReadable(day: Int) {
         for style in [UIUserInterfaceStyle.light, .dark] {
-            var levels: [Double] = []
+            // levels: ışığın tam ortası dahil. titleLevels: başlıklar üst yarıda, ışık orada sönmüştür.
+            var levels: [Double] = [], titleLevels: [Double] = []
             for minutes in stride(from: 0, to: 1440, by: 10) {
-                levels += Sky.colors(at: SkyMoment(minutes: minutes, dayOfYear: day), dark: style == .dark).map(luminance)
+                let colors = Sky.colors(at: SkyMoment(minutes: minutes, dayOfYear: day), dark: style == .dark)
+                // Sayı ve hedef, tesbihin arkasındaki ışığın üstünde durur.
+                let glow = Sky.glow(dark: style == .dark)
+                levels += (colors + colors.map { $0.mixed(with: glow.color, glow.opacity) }).map(luminance)
+                titleLevels += (colors + colors.prefix(2).map { $0.mixed(with: glow.color, glow.opacity * 0.3) }).map(luminance)
             }
             let worst = style == .dark ? levels.max()! : levels.min()!
+            let worstTitle = style == .dark ? titleLevels.max()! : titleLevels.min()!
             let palette = AppTheme.zumrut.palette.onSky
             #expect(contrast(luminance(palette.ink, style), worst) >= 7)
             #expect(contrast(luminance(palette.muted, style), worst) >= 4.5)
-            // Ana renk yalnız büyük başlıklarda ve tanelerde doğrudan gökyüzünün üstünde.
+            // Ana renk yalnız büyük başlıklarda doğrudan gökyüzünün üstünde.
             for theme in AppTheme.allCases {
-                #expect(contrast(luminance(theme.primary, style), worst) >= 3, "\(theme.label)")
+                #expect(contrast(luminance(theme.primary, style), worstTitle) >= 3, "\(theme.label)")
             }
         }
     }

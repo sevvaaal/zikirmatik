@@ -59,6 +59,7 @@ struct TesbihatView: View {
                         .layoutPriority(1)
 
                     tapArea
+                        .zIndex(-1) // ışık yazıların üstüne taşmasın
 
                     controls
                         .padding(.horizontal, 20)

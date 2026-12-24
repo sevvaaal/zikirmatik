@@ -224,8 +224,8 @@ struct HistoryView: View {
                         x: .value("Gün", item.day, unit: .day),
                         y: .value("Zikir", item.count)
                     )
-                    .foregroundStyle(palette.primary)
-                    .cornerRadius(4)
+                    .foregroundStyle(palette.wash)
+                    .cornerRadius(6)
                 }
                 RuleMark(y: .value("Hedef", dailyGoal))
                     .foregroundStyle(palette.accent)

@@ -30,8 +30,7 @@ struct LongGoalRow: View {
                     amount
                 }
             }
-            ProgressView(value: Double(min(goal.done, goal.amount)), total: Double(max(goal.amount, 1)))
-                .tint(palette.primary)
+            WashBar(value: Double(goal.done) / Double(max(goal.amount, 1)))
             Text(note)
                 .font(.caption)
                 .foregroundStyle(palette.muted)

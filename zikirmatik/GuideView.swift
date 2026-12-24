@@ -53,7 +53,6 @@ struct GuideView: View {
     var body: some View {
         ZStack {
             palette.background.ignoresSafeArea()
-            PatternBackground()
 
             VStack(spacing: 0) {
                 HStack {

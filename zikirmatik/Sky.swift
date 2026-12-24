@@ -90,7 +90,18 @@ enum Sky {
         let amount = (now - from.at) / (to.at - from.at)
         let start = dark ? from.tone.dark : from.tone.light
         let end = dark ? to.tone.dark : to.tone.light
-        return zip(start, end).map { RGB($0).mixed(with: RGB($1), amount) }
+        return zip(start, end).map {
+            let color = RGB($0).mixed(with: RGB($1), amount)
+            // Gündüz renkleri krem kâğıda yaklaştırılır; taneler öne çıksın, göz yorulmasın.
+            return dark ? color : color.mixed(with: paper, 0.3)
+        }
+    }
+
+    private static let paper = RGB(0xFBF7EE)
+
+    /// Tesbihin arkasındaki ışığın rengi ve ortadaki gücü.
+    static func glow(dark: Bool) -> (color: RGB, opacity: Double) {
+        dark ? (RGB(0x9FB2E6), 0.13) : (paper, 0.85)
     }
 }
 
@@ -106,7 +117,7 @@ extension EnvironmentValues {
     }
 }
 
-/// Sayaç ekranlarının zemini: saate göre gökyüzü ya da sade renk, üstünde yıldız döşemesi.
+/// Sayaç ekranlarının zemini: saate göre gökyüzü ya da sade renk.
 struct SkyBackground: View {
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var colorScheme
@@ -120,14 +131,43 @@ struct SkyBackground: View {
                     startPoint: .top,
                     endPoint: .bottom
                 )
-                .ignoresSafeArea()
-                // Geceleri döşemedeki yıldızlar altın rengine döner.
-                PatternBackground(tint: moment.isNight ? palette.accent.opacity(0.2) : nil)
+                if moment.isNight, colorScheme == .dark {
+                    NightStars()
+                }
             } else {
-                palette.background.ignoresSafeArea()
-                PatternBackground()
+                palette.background
             }
         }
+        .ignoresSafeArea()
         .accessibilityHidden(true)
+    }
+}
+
+/// Koyu görünümde geceleri üst tarafta duran birkaç küçük yıldız. Yazıların arkasına gelmeyecek yerlerdedir.
+private struct NightStars: View {
+    @Environment(\.palette) private var palette
+
+    // Ekranın oranı olarak yer, pt olarak yarıçap
+    private let stars: [(x: CGFloat, y: CGFloat, radius: CGFloat)] = [
+        (0.09, 0.185, 4.5), (0.91, 0.205, 3.5), (0.16, 0.305, 3), (0.85, 0.325, 5),
+        (0.05, 0.385, 2.5), (0.95, 0.42, 2.5),
+    ]
+
+    var body: some View {
+        Canvas { context, size in
+            for star in stars {
+                let center = CGPoint(x: size.width * star.x, y: size.height * star.y)
+                var path = Path()
+                for k in 0..<16 {
+                    let angle = Double(k) * .pi / 8 + 0.2
+                    let radius = k.isMultiple(of: 2) ? star.radius : star.radius * 0.62
+                    let point = CGPoint(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
+                    if k == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                }
+                path.closeSubpath()
+                context.fill(path, with: .color(palette.accent.opacity(0.7)))
+            }
+        }
+        .allowsHitTesting(false)
     }
 }

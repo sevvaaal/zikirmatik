@@ -28,17 +28,24 @@ enum AppTheme: String, CaseIterable, Identifiable {
         }
     }
 
-    var palette: Palette { Palette(primary: primary) }
+    var palette: Palette { Palette(primary: primary, beads: rawValue) }
 }
 
 struct Palette {
     let primary: Color
+    /// Gündüz çizilen tanelerin adı; geceleri her temada ay taşı kullanılır.
+    let beads: String
     let accent = Color(light: 0xB58E2F, dark: 0xD8B75E)
     let background = Color(light: 0xF5F0E5, dark: 0x111512)
     let surface = Color(light: 0xFCFAF4, dark: 0x1A201D)
     let ink = Color(light: 0x1F2724, dark: 0xEEE8DA)
     var muted = Color(light: 0x5F6964, dark: 0x99A39D)
     var line = Color(light: 0xE2DACB, dark: 0x2A322E)
+
+    /// Grafik ve ilerleme çubukları: suyla açılmış boya gibi yumuşak geçiş.
+    var wash: LinearGradient {
+        LinearGradient(colors: [primary, primary.opacity(0.68)], startPoint: .top, endPoint: .bottom)
+    }
 
     /// Gökyüzü zemininde ikincil yazı ve çizgiler biraz daha belirgin olmalı.
     var onSky: Palette {
@@ -97,74 +104,100 @@ extension Font {
 
 // MARK: - Süsleme bileşenleri
 
-/// Altın çizgi ortasında küçük bir elmas: başlıkların altında kullanılan ayraç.
+/// Başlıkların altındaki ayraç: ortada küçük bir elmas, iki yanında uçları incelen fırça darbesi.
 struct OrnamentDivider: View {
     @Environment(\.palette) private var palette
     var width: CGFloat = 140
 
     var body: some View {
-        HStack(spacing: 8) {
-            line
+        HStack(spacing: 7) {
+            BrushStroke()
             Image(systemName: "diamond.fill")
                 .font(.system(size: 7))
-            line
+            BrushStroke()
+                .rotationEffect(.degrees(180))
         }
         .foregroundStyle(palette.accent)
         .frame(width: width)
         .accessibilityHidden(true)
     }
+}
 
-    private var line: some View {
-        Rectangle().frame(height: 1)
+/// Soldan ince başlayıp sağa doğru dolgunlaşan, hafif kavisli fırça izi.
+private struct BrushStroke: View {
+    var body: some View {
+        Shape().frame(height: 5)
+    }
+
+    private struct Shape: SwiftUI.Shape {
+        func path(in rect: CGRect) -> Path {
+            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                CGPoint(x: rect.minX + rect.width * x, y: rect.minY + rect.height * y)
+            }
+            var path = Path()
+            path.move(to: point(0, 0.62))
+            path.addCurve(to: point(0.97, 0.24), control1: point(0.35, 0.30), control2: point(0.65, 0.42))
+            path.addQuadCurve(to: point(0.95, 0.76), control: point(1.03, 0.52))
+            path.addCurve(to: point(0, 0.62), control1: point(0.65, 0.78), control2: point(0.35, 0.50))
+            path.closeSubpath()
+            return path
+        }
     }
 }
 
-/// Arka planda çok silik, sekiz köşeli yıldız döşemesi.
-struct PatternBackground: View {
-    @Environment(\.palette) private var palette
-    var tint: Color?
+/// Tesbihin arkasındaki yumuşak ışık. Gündüz krem, gece ay ışığı gibi soluk mavi.
+struct BeadGlow: View {
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let color = tint ?? palette.primary.opacity(0.045)
-        Canvas { context, size in
-            let cell: CGFloat = 92
-            let radius = cell * 0.34
-            var y: CGFloat = 0
-            var row = 0
-            while y < size.height + cell {
-                var x: CGFloat = row.isMultiple(of: 2) ? 0 : cell / 2
-                while x < size.width + cell {
-                    let center = CGPoint(x: x, y: y)
-                    var path = Path()
-                    for k in 0..<8 {
-                        let angle = Double(k) * .pi / 4
-                        let outer = CGPoint(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
-                        let midAngle = angle + .pi / 8
-                        let inner = CGPoint(x: center.x + radius * 0.6 * cos(midAngle), y: center.y + radius * 0.6 * sin(midAngle))
-                        if k == 0 { path.move(to: outer) } else { path.addLine(to: outer) }
-                        path.addLine(to: inner)
-                    }
-                    path.closeSubpath()
-                    context.stroke(path, with: .color(color), lineWidth: 1)
-                    x += cell
-                }
-                y += cell * 0.87
-                row += 1
+        let glow = Sky.glow(dark: colorScheme == .dark)
+        GeometryReader { geo in
+            // Kenarı belli olmasın diye çan eğrisi gibi söner.
+            let stops = (0...12).map { step in
+                let t = Double(step) / 12
+                let fade = (exp(-4.5 * t * t) - exp(-4.5)) / (1 - exp(-4.5))
+                return Gradient.Stop(color: glow.color.color.opacity(glow.opacity * fade), location: t)
             }
+            let radius = min(geo.size.width, geo.size.height) * 1.05
+            RadialGradient(stops: stops, center: .center, startRadius: 0, endRadius: radius)
+                .frame(width: radius * 2, height: radius * 2)
+                .position(x: geo.size.width / 2, y: geo.size.height / 2)
         }
-        .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
 
-/// Sayacın etrafında dolan tesbih taneleri. 99'dan büyük hedeflerde taneler orantılı dolar.
+/// Sayacın etrafında dolan tesbih. Sayım alttaki püskülün solundan başlar, saat yönünde ilerler.
+/// 99'dan büyük hedeflerde taneler orantılı dolar.
 struct BeadRing: View {
     @Environment(\.palette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var total: Int
     var filled: Int
 
+    /// Tur her dolduğunda artar, püskülü sallar.
+    @State private var completions = 0
+
+    private static let margin: CGFloat = 36
+    private static let kinds = 4
+
     var body: some View {
+        GeometryReader { geo in
+            let radius = max(min(geo.size.width, geo.size.height) / 2 - Self.margin, 0)
+            beads(radius: radius)
+            tassel
+                .position(x: geo.size.width / 2, y: geo.size.height / 2 + radius + 22)
+        }
+        .background { BeadGlow() }
+        .onChange(of: filled) { old, new in
+            if new >= total, old < total, !reduceMotion { completions += 1 }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func beads(radius: CGFloat) -> some View {
         Canvas { context, size in
             let beads = min(max(total, 1), 99)
             let filledBeads: Int
@@ -174,29 +207,78 @@ struct BeadRing: View {
                 filledBeads = Int((Double(filled) / Double(total) * Double(beads)).rounded(.down))
             }
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let radius = min(size.width, size.height) / 2 - 36
-            let circumference = 2 * .pi * radius
-            let diameter = min(15, circumference / CGFloat(beads) * 0.72)
+            // Püskülün iki yanında birer tanelik boşluk kalır.
+            let step = 2 * Double.pi / (Double(beads) + 0.8)
+            let diameter = min(30, radius * step * 0.94)
+            let name = colorScheme == .dark ? "aytasi" : palette.beads
+            let images = (0..<Self.kinds).map { context.resolve(Image("tane-\(name)-\($0)")) }
 
-            // Taneleri taşıyan ip
-            context.stroke(
-                Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)),
-                with: .color(palette.primary.opacity(0.12)),
-                lineWidth: 1
-            )
+            func angle(_ index: Double) -> Double { .pi / 2 + (index + 0.9) * step }
 
-            for i in 0..<beads {
-                let angle = -Double.pi / 2 + Double(i) / Double(beads) * 2 * .pi
-                let point = CGPoint(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
-                let rect = CGRect(x: point.x - diameter / 2, y: point.y - diameter / 2, width: diameter, height: diameter)
-                let isFilled = i < filledBeads
-                context.fill(Path(ellipseIn: rect), with: .color(isFilled ? palette.primary : palette.primary.opacity(0.16)))
+            // İp yalnızca tanelerin arasında görünür; soluk tanelerin içinden geçmez.
+            let halfBead = Double(diameter / 2 / max(radius, 1))
+            for i in -1..<beads {
+                let from = i < 0 ? Double.pi / 2 : angle(Double(i)) + halfBead
+                let to = i == beads - 1 ? 2.5 * .pi : angle(Double(i + 1)) - halfBead
+                guard to > from else { continue }
+                var thread = Path()
+                thread.addArc(center: center, radius: radius, startAngle: .radians(from), endAngle: .radians(to), clockwise: false)
+                context.stroke(thread, with: .color(palette.accent.opacity(0.7)), lineWidth: 1)
             }
 
-            // İmame: en tepedeki uzun tane
-            let imameRect = CGRect(x: center.x - diameter * 0.45, y: center.y - radius - diameter * 2.3, width: diameter * 0.9, height: diameter * 1.6)
-            context.fill(Path(roundedRect: imameRect, cornerRadius: diameter * 0.45), with: .color(palette.accent))
+            for i in 0..<beads {
+                // Taneler el yapımı gibi: biçim ve boy sırayla, her çizimde aynı kalacak şekilde değişir.
+                let kind = (i * 7 + i / 3) % Self.kinds
+                let side = diameter * (1 + 0.05 * sin(Double(i) * 2.4)) * Self.imageScale
+                let a = angle(Double(i))
+                let rect = CGRect(
+                    x: center.x + radius * cos(a) - side / 2,
+                    y: center.y + radius * sin(a) - side / 2,
+                    width: side,
+                    height: side
+                )
+                context.opacity = i < filledBeads ? 1 : 0.26
+                context.draw(images[kind], in: rect)
+            }
         }
+    }
+
+    /// Tane resimlerinin çevresinde pay var; tane, karenin bu kadarda birini kaplar.
+    private static let imageScale: CGFloat = 160 / 122
+
+    private var tassel: some View {
+        Image("puskul")
+            .resizable()
+            .scaledToFit()
+            .frame(height: 54)
+            .keyframeAnimator(initialValue: 0.0, trigger: completions) { image, degrees in
+                image.rotationEffect(.degrees(degrees), anchor: .top)
+            } keyframes: { _ in
+                CubicKeyframe(13, duration: 0.22)
+                CubicKeyframe(-10, duration: 0.34)
+                CubicKeyframe(6, duration: 0.32)
+                CubicKeyframe(-3, duration: 0.3)
+                CubicKeyframe(0, duration: 0.28)
+            }
+    }
+}
+
+/// Uzun vadeli hedeflerin ilerleme çubuğu.
+struct WashBar: View {
+    @Environment(\.palette) private var palette
+    /// 0 ile 1 arası
+    var value: Double
+
+    var body: some View {
+        GeometryReader { geo in
+            Capsule().fill(palette.line)
+            if value > 0 {
+                Capsule()
+                    .fill(LinearGradient(colors: [palette.primary.opacity(0.68), palette.primary], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: max(geo.size.width * min(value, 1), 8))
+            }
+        }
+        .frame(height: 8)
         .accessibilityHidden(true)
     }
 }
