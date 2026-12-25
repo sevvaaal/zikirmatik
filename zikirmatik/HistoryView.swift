@@ -9,9 +9,11 @@ struct HistoryView: View {
     @Query(sort: \DhikrRecord.date, order: .reverse) private var records: [DhikrRecord]
     @Query(sort: \DailyStat.dayKey, order: .reverse) private var stats: [DailyStat]
     @Query(sort: \LongGoal.endKey) private var goals: [LongGoal]
+    @Query private var dhikrDays: [DhikrDay]
     @AppStorage(SettingsKey.dailyGoal) private var dailyGoal = 100
     @State private var isClearPresented = false
     @State private var isGoalFormPresented = false
+    @State private var goalToDelete: LongGoal?
 
     private struct DayGroup: Identifiable {
         let day: Int
@@ -35,7 +37,7 @@ struct HistoryView: View {
     }
 
     private var groups: [DayGroup] {
-        let grouped = Dictionary(grouping: records) { AppDay.key(for: $0.date) }
+        let grouped = Dictionary(grouping: records, by: \.day)
         return grouped.keys.sorted(by: >).map { DayGroup(day: $0, records: grouped[$0]!) }
     }
 
@@ -69,10 +71,11 @@ struct HistoryView: View {
 
                 Section {
                     ForEach(goals) { goal in
-                        LongGoalRow(goal: goal, today: today)
-                    }
-                    .onDelete { offsets in
-                        for index in offsets { modelContext.delete(goals[index]) }
+                        LongGoalRow(goal: goal, today: today, countedToday: countedToday(goal.dhikrKey))
+                            .swipeActions(edge: .trailing) {
+                                Button("Sil") { goalToDelete = goal }
+                                    .tint(.red)
+                            }
                     }
                     Button {
                         isGoalFormPresented = true
@@ -122,6 +125,12 @@ struct HistoryView: View {
             .background { SkyBackground(showsStars: false) }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $isGoalFormPresented) { LongGoalForm(today: today) }
+            .alert("Bu hedef silinsin mi?", isPresented: isGoalDeletePresented, presenting: goalToDelete) { goal in
+                Button("Sil", role: .destructive) { modelContext.delete(goal) }
+                Button("Vazgeç", role: .cancel) {}
+            } message: { _ in
+                Text("İlerlemesi de silinir.")
+            }
             .confirmationDialog("Tamamlanan tur kayıtları silinsin mi? Günlük toplamlar korunur.", isPresented: $isClearPresented, titleVisibility: .visible) {
                 Button("Kayıtları sil", role: .destructive) { clearRecords() }
                 Button("Vazgeç", role: .cancel) {}
@@ -142,10 +151,10 @@ struct HistoryView: View {
                         .font(.serif(.headline, .medium))
                         .foregroundStyle(palette.muted)
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(todayCount)")
+                        Text(todayCount.formatted(.number.locale(appLocale)))
                             .font(.serif(.largeTitle, .bold))
                             .foregroundStyle(palette.ink)
-                        Text("/ \(dailyGoal)")
+                        Text("/ \(dailyGoal.formatted(.number.locale(appLocale)))")
                             .font(.serif(.title3, .regular))
                             .foregroundStyle(palette.muted)
                     }
@@ -157,7 +166,7 @@ struct HistoryView: View {
                             .font(.subheadline)
                             .foregroundStyle(palette.primary)
                     } else {
-                        Text("Hedefe \(dailyGoal - todayCount) zikir kaldı")
+                        Text("Hedefe \((dailyGoal - todayCount).formatted(.number.locale(appLocale))) zikir kaldı")
                             .font(.subheadline)
                             .foregroundStyle(palette.muted)
                     }
@@ -192,11 +201,11 @@ struct HistoryView: View {
                 HStack {
                     fact("Seri", "\(streak) gün")
                     Spacer()
-                    fact("Toplam", "\(totalCount)")
+                    fact("Toplam", totalCount.formatted(.number.locale(appLocale)))
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     fact("Seri", "\(streak) gün")
-                    fact("Toplam", "\(totalCount)")
+                    fact("Toplam", totalCount.formatted(.number.locale(appLocale)))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -276,7 +285,7 @@ struct HistoryView: View {
                     .minimumScaleFactor(0.5)
                     .frame(maxWidth: 130, alignment: .trailing)
             }
-            Text("\(record.count)")
+            Text(record.count.formatted(.number.locale(appLocale)))
                 .font(.serif(.title3, .semibold))
                 .foregroundStyle(palette.primary)
                 .monospacedDigit()
@@ -285,6 +294,14 @@ struct HistoryView: View {
     }
 
     // MARK: - Yardımcılar
+
+    private var isGoalDeletePresented: Binding<Bool> {
+        Binding { goalToDelete != nil } set: { if !$0 { goalToDelete = nil } }
+    }
+
+    private func countedToday(_ dhikrKey: String) -> Int {
+        dhikrDays.first { $0.dayKey == today && $0.dhikrKey == dhikrKey }?.count ?? 0
+    }
 
     private func dayLabel(_ day: Int) -> String {
         if day == today { return "Bugün" }
@@ -297,19 +314,24 @@ struct HistoryView: View {
             let record = group.records[index]
             // Elle yazılan sayı yanlışsa günün toplamından ve hedeften de düşsün.
             if record.isManual {
-                DailyStats.add(-record.count, on: group.day, in: modelContext)
-                LongGoals.withdraw(record.count, named: record.name, on: group.day, in: modelContext)
+                if record.dhikrKey.isEmpty {
+                    DailyStats.add(-record.count, on: record.day, in: modelContext)
+                } else {
+                    DailyStats.add(-record.count, for: record.dhikrKey, on: record.day, in: modelContext)
+                }
+                LongGoals.withdraw(record, in: modelContext)
             }
             modelContext.delete(record)
         }
     }
 
     private func clearRecords() {
-        try? modelContext.delete(model: DhikrRecord.self)
+        for record in records { modelContext.delete(record) }
+        try? modelContext.save()
     }
 }
 
 #Preview {
     HistoryView()
-        .modelContainer(for: [DhikrRecord.self, DailyStat.self, LongGoal.self], inMemory: true)
+        .modelContainer(for: [DhikrRecord.self, DailyStat.self, DhikrDay.self, LongGoal.self], inMemory: true)
 }

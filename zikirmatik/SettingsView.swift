@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
 
     @AppStorage(SettingsKey.theme) private var themeRaw = AppTheme.zumrut.rawValue
     @AppStorage(SettingsKey.haptics) private var haptics = true
@@ -43,6 +44,15 @@ struct SettingsView: View {
         } set: { date in
             let components = Calendar.current.dateComponents([.hour, .minute], from: date)
             reminderMinutes = (components.hour ?? 0) * 60 + (components.minute ?? 0)
+        }
+    }
+
+    /// Boş bir e-posta açar. Telefonda e-posta uygulaması yoksa adresin yazdığı destek sayfasına gider.
+    private func writeToSupport() {
+        var mail = URLComponents(string: "mailto:sevvalhayyar@gmail.com")!
+        mail.queryItems = [URLQueryItem(name: "subject", value: "Zikirmatik \(appVersion)")]
+        openURL(mail.url!) { accepted in
+            if !accepted { openURL(URL(string: "https://sevvaaal.github.io/zikirmatik/")!) }
         }
     }
 
@@ -116,25 +126,25 @@ struct SettingsView: View {
                             }
                         }
                     } footer: {
-                        Text("Gece geç saatte çekiyorsan ileri al; o saate kadar çektiklerin önceki güne yazılır, serin bölünmez.")
+                        Text("Gece geç saatte çekiyorsan ileri al; o saate kadar çektiklerin önceki güne yazılır, gün serisi bozulmaz.")
                             .foregroundStyle(palette.muted)
                     }
 
                     Section {
-                        Toggle("Günlük hatırlatıcı", isOn: $reminderEnabled)
+                        Toggle("Günlük hatırlatıcı", isOn: reminderToggle)
                         if reminderEnabled {
                             DatePicker("Saat", selection: reminderTime, displayedComponents: .hourAndMinute)
                                 .environment(\.locale, appLocale)
                             if isReminderBlocked {
                                 Button {
-                                    openSystemSettings()
+                                    fixPermission()
                                 } label: {
-                                    Label("Bildirim izni kapalı, hatırlatıcı gelmez. iOS Ayarlar'ı aç", systemImage: "exclamationmark.triangle.fill")
+                                    Label("Bildirim izni kapalı, hatırlatıcı gelmez. İzin ver", systemImage: "exclamationmark.triangle.fill")
                                 }
                             }
                         }
                     } footer: {
-                        Text("Her gün seçtiğin saatte bir bildirim gelir.")
+                        Text("Seçtiğin saatte bir bildirim gelir. O günkü hedefin dolduysa gelmez.")
                             .foregroundStyle(palette.muted)
                     }
 
@@ -163,8 +173,20 @@ struct SettingsView: View {
                         } label: {
                             Label("Kullanım kılavuzu", systemImage: "book")
                         }
+                        Button {
+                            writeToSupport()
+                        } label: {
+                            Label("Destek", systemImage: "envelope")
+                        }
+                        .accessibilityHint("E-posta yazma ekranını açar")
+                        Link(destination: URL(string: "https://sevvaaal.github.io/zikirmatik/gizlilik.html")!) {
+                            Label("Gizlilik politikası", systemImage: "hand.raised")
+                        }
                     } header: {
                         Text("Yardım")
+                            .foregroundStyle(palette.muted)
+                    } footer: {
+                        Text("Sorunu ya da önerini sevvalhayyar@gmail.com adresine yazabilirsin.")
                             .foregroundStyle(palette.muted)
                     }
 
@@ -175,7 +197,7 @@ struct SettingsView: View {
                             Label("Tüm verileri sil", systemImage: "trash")
                         }
                     } footer: {
-                        Text("Tur kayıtları, günlük toplamlar, uzun vadeli hedefler ve eklediğin zikirler silinir. Ayarlar korunur.")
+                        Text("Tur kayıtları, günlük toplamlar, uzun vadeli hedefler, eklediğin zikirler ve kaldığın sayılar silinir. Ayarlar korunur.")
                             .foregroundStyle(palette.muted)
                     }
                 }
@@ -193,7 +215,7 @@ struct SettingsView: View {
                 Button("Ayarları aç") { openSystemSettings() }
                 Button("Tamam", role: .cancel) {}
             } message: {
-                Text("Hatırlatıcı için iOS Ayarlar'dan bu uygulamaya bildirim izni vermen gerekiyor.")
+                Text("Hatırlatıcı için iOS Ayarlar'dan bu uygulamaya bildirim izni vermen gerekiyor. İzin verdikten sonra buraya dönüp hatırlatıcıyı yeniden aç.")
             }
             .sheet(isPresented: $isGuidePresented) {
                 GuideView()
@@ -204,7 +226,10 @@ struct SettingsView: View {
                 contentType: .json,
                 defaultFilename: "Zikirmatik yedek \(AppDay.key(startHour: 0))"
             ) { result in
-                if case .failure = result { backupMessage = "Yedek kaydedilemedi." }
+                switch result {
+                case .success: backupMessage = "Yedek kaydedildi."
+                case .failure: backupMessage = "Yedek kaydedilemedi."
+                }
             }
             .fileImporter(isPresented: $isImportPresented, allowedContentTypes: [.json]) { readBackup($0) }
             .confirmationDialog("Yedek geri yüklensin mi?", isPresented: isPresented($pendingBackup), titleVisibility: .visible, presenting: pendingBackup) { backup in
@@ -220,8 +245,6 @@ struct SettingsView: View {
                 guard scenePhase == .active else { return }
                 isReminderBlocked = await Reminder.isBlocked()
             }
-            .onChange(of: reminderEnabled) { _, _ in syncReminder() }
-            .onChange(of: reminderMinutes) { _, _ in syncReminder() }
         }
         .tint(palette.primary)
     }
@@ -264,16 +287,31 @@ struct SettingsView: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private func syncReminder() {
-        guard reminderEnabled else {
-            Reminder.cancel()
-            return
-        }
-        Task {
-            let granted = await Reminder.schedule(minutesFromMidnight: reminderMinutes)
-            if !granted {
+    /// Anahtar ancak izin alınınca açılır; bildirimleri `ReminderSync` kurar.
+    private var reminderToggle: Binding<Bool> {
+        Binding { reminderEnabled } set: { isOn in
+            guard isOn else {
                 reminderEnabled = false
-                isPermissionDeniedPresented = true
+                return
+            }
+            Task {
+                if await Reminder.requestPermission() {
+                    isReminderBlocked = false
+                    reminderEnabled = true
+                } else {
+                    isPermissionDeniedPresented = true
+                }
+            }
+        }
+    }
+
+    /// Yeni telefonda izin henüz sorulmadıysa sorar, reddedildiyse iOS Ayarlar'ı açar.
+    private func fixPermission() {
+        Task {
+            if await Reminder.requestPermission() {
+                isReminderBlocked = false
+            } else {
+                openSystemSettings()
             }
         }
     }
@@ -325,5 +363,5 @@ struct SettingsView: View {
 
 #Preview {
     SettingsView()
-        .modelContainer(for: [DhikrRecord.self, DailyStat.self, CustomDhikr.self, LongGoal.self], inMemory: true)
+        .modelContainer(for: [DhikrRecord.self, DailyStat.self, DhikrDay.self, CustomDhikr.self, LongGoal.self], inMemory: true)
 }

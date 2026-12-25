@@ -8,6 +8,7 @@ struct CounterView: View {
     @Environment(\.today) private var today
     @Query(sort: \CustomDhikr.createdAt) private var customs: [CustomDhikr]
     @Query(sort: \DailyStat.dayKey, order: .reverse) private var stats: [DailyStat]
+    @Query private var goals: [LongGoal]
 
     @AppStorage("count") private var count = 0
     @AppStorage("completedRounds") private var rounds = 0
@@ -25,6 +26,7 @@ struct CounterView: View {
     @State private var isResetPresented = false
     @State private var isManualPresented = false
     @State private var manualInput = ""
+    @State private var isManualInvalid = false
     @State private var isQuiet = false
     @ScaledMetric(relativeTo: .largeTitle) private var counterSize: CGFloat = 84
     @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 38
@@ -57,6 +59,9 @@ struct CounterView: View {
         all[selectedKey] = current
         return all
     }
+    /// Henüz hiç zikir çekilmediyse halkanın ortasında ne yapılacağı yazar.
+    private var isFirstUse: Bool { count == 0 && rounds == 0 && stats.allSatisfy { $0.count == 0 } }
+    private var longGoal: LongGoal? { LongGoals.current(for: dhikr.id, in: goals, today: today) }
     private var todayCount: Int { DailyStats.count(on: today, in: stats) }
 
     var body: some View {
@@ -67,17 +72,28 @@ struct CounterView: View {
                 header
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
 
                 title
                     .padding(.top, 24)
                     .padding(.horizontal, 28)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .layoutPriority(1)
 
                 tapArea
                     .zIndex(-1) // ışık yazıların üstüne taşmasın
 
+                if let longGoal {
+                    longGoalNote(longGoal)
+                        .padding(.horizontal, 28)
+                        .padding(.bottom, 10)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                }
+
                 controls
                     .padding(.horizontal, 20)
                     .padding(.bottom, 10)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
         }
         .sheet(isPresented: $isPickerPresented) {
@@ -103,14 +119,23 @@ struct CounterView: View {
             TextField("Sayı", text: $manualInput)
                 .keyboardType(.numberPad)
             Button("Ekle") {
-                if let value = Int(manualInput), (1...100_000).contains(value) { addManually(value) }
+                if let value = Int(manualInput), (1...100_000).contains(value) {
+                    addManually(value)
+                } else {
+                    isManualInvalid = true
+                }
             }
             Button("İptal", role: .cancel) {}
         } message: {
             Text("Başka yerde çektiğin \(dhikr.name) sayısını yaz. Bugüne ve Geçmiş'e eklenir, sayaç değişmez.")
         }
+        .alert("Eklenmedi", isPresented: $isManualInvalid) {
+            Button("Tamam", role: .cancel) {}
+        } message: {
+            Text("1 ile 100.000 arasında bir sayı yaz.")
+        }
         .fullScreenCover(isPresented: $isQuiet) {
-            QuietModeView(title: dhikr.name, count: count, target: target, onTap: handleTap, onUndo: undo)
+            QuietModeView(title: dhikr.name, count: displayed, target: target, isCountdown: isCountdown && !isInfinite, onTap: handleTap, onUndo: undo)
         }
         .confirmationDialog(isInfinite ? "Sayaç sıfırlansın mı? Çekilen \(count) zikir Geçmiş'e kaydedilir." : "Sayaç ve tur sayısı sıfırlansın mı?", isPresented: $isResetPresented, titleVisibility: .visible) {
             Button("Sıfırla", role: .destructive) { reset() }
@@ -169,10 +194,8 @@ struct CounterView: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: isInfinite ? "infinity" : "scope")
-                    if !isInfinite {
-                        Text("\(target)")
-                            .monospacedDigit()
-                    }
+                    Text(isInfinite ? "Hedef" : "\(target)")
+                        .monospacedDigit()
                 }
             }
             .buttonStyle(PillButtonStyle())
@@ -191,11 +214,19 @@ struct CounterView: View {
                     .minimumScaleFactor(0.7)
             } else {
                 Text(dhikr.arabic)
-                    .font(.arabic(arabicSize))
+                    .font(.arabic(min(arabicSize, 46)))
                     .foregroundStyle(palette.ink)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .minimumScaleFactor(0.6)
+                if let reading = dhikr.reading {
+                    Text(reading)
+                        .font(.serif(.title3, .semibold))
+                        .foregroundStyle(palette.primary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                }
             }
 
             OrnamentDivider()
@@ -214,7 +245,7 @@ struct CounterView: View {
     private var tapArea: some View {
         ZStack {
             BeadRing(total: ringTotal, filled: ringFilled)
-                .padding(22)
+                .padding(BeadRing.outerPadding)
 
             GeometryReader { geo in
                 VStack(spacing: 2) {
@@ -225,25 +256,37 @@ struct CounterView: View {
                         .contentTransition(.numericText(countsDown: isCountdown && !isInfinite))
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
-                    Text(isInfinite ? "sınırsız" : (isCountdown ? "kaldı" : "/ \(target)"))
+                    Text(isFirstUse ? "Saymak için dokun" : isInfinite ? "sınırsız" : (isCountdown ? "kaldı" : "/ \(target)"))
                         .font(.serif(.footnote, .regular))
                         .foregroundStyle(palette.muted)
                         .monospacedDigit()
                 }
-                .padding(.horizontal, 66)
+                .padding(.horizontal, BeadRing.numberInset(side: geo.size.width))
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .aspectRatio(1, contentMode: .fit)
         .frame(maxWidth: 380)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, minHeight: 92, maxHeight: .infinity) // çok büyük yazıda sayı kaybolmasın
         .contentShape(Rectangle())
         .onTapGesture { handleTap() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Zikir çek")
         .accessibilityValue(isInfinite ? "\(count), sınırsız" : (isCountdown ? "\(displayed) kaldı, hedef \(target)" : "\(count), hedef \(target)"))
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// Seçili zikre konmuş uzun vadeli hedefin durumu.
+    private func longGoalNote(_ goal: LongGoal) -> some View {
+        let done = goal.done.formatted(.number.locale(appLocale))
+        let amount = goal.amount.formatted(.number.locale(appLocale))
+        return Text("Uzun hedef \(done) / \(amount)")
+            .font(.subheadline.monospacedDigit())
+            .foregroundStyle(palette.muted)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .accessibilityLabel("Uzun vadeli hedef, \(amount) zikrin \(done) tanesi çekildi")
     }
 
     private var controls: some View {
@@ -265,7 +308,7 @@ struct CounterView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             VStack(spacing: 2) {
-                Text(isInfinite ? "Serbest" : "Tur \(rounds)")
+                Text(isInfinite ? "Serbest" : "\(rounds) tur")
                     .font(.serif(.subheadline))
                     .foregroundStyle(palette.ink)
                 Text("Bugün \(todayCount)")
@@ -325,7 +368,7 @@ struct CounterView: View {
 
     /// Günün toplamına ve bu zikre konmuş uzun vadeli hedeflere yazar.
     private func tally(_ delta: Int) {
-        DailyStats.add(delta, in: modelContext)
+        DailyStats.add(delta, for: dhikr.id, in: modelContext)
         LongGoals.add(delta, for: dhikr.id, in: modelContext)
     }
 
@@ -348,7 +391,7 @@ struct CounterView: View {
     @discardableResult
     private func saveRecord(_ amount: Int, of dhikr: Dhikr) -> DhikrRecord? {
         guard amount > 0 else { return nil }
-        let record = DhikrRecord(name: dhikr.name, arabic: dhikr.arabic, count: amount)
+        let record = DhikrRecord(name: dhikr.name, arabic: dhikr.arabic, count: amount, dhikrKey: dhikr.id)
         modelContext.insert(record)
         return record
     }
@@ -362,7 +405,8 @@ struct CounterView: View {
             lastRecord = nil
         }
         withAnimation(.snappy(duration: 0.2)) { session = next }
-        tally(-1)
+        DailyStats.undo(for: dhikr.id, in: modelContext)
+        LongGoals.add(-1, for: dhikr.id, in: modelContext)
         Feedback.tap()
     }
 
@@ -422,5 +466,5 @@ struct CounterView: View {
 
 #Preview {
     CounterView()
-        .modelContainer(for: [DhikrRecord.self, CustomDhikr.self, DailyStat.self, LongGoal.self], inMemory: true)
+        .modelContainer(for: [DhikrRecord.self, CustomDhikr.self, DailyStat.self, DhikrDay.self, LongGoal.self], inMemory: true)
 }

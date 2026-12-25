@@ -21,6 +21,7 @@ struct TesbihatView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var counterSize: CGFloat = 84
     @ScaledMetric(relativeTo: .title) private var arabicSize: CGFloat = 34
 
+    private var statKey: String { "tesbihat:\(current.id)" }
     private var steps: [TesbihatStep] { Tesbihat.steps }
     private var isFinished: Bool { session.isFinished }
     private var hasSkipped: Bool { session.hasSkipped }
@@ -44,10 +45,12 @@ struct TesbihatView: View {
                 header
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
 
                 stepIndicator
                     .padding(.horizontal, 28)
                     .padding(.top, 18)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
 
                 if isFinished {
                     finished
@@ -55,7 +58,7 @@ struct TesbihatView: View {
                     title
                         .padding(.top, 22)
                         .padding(.horizontal, 28)
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .dynamicTypeSize(...(current.reading == nil ? .xxxLarge : .xxLarge)) // tehlil uzun, küçük ekrana sığsın
                         .layoutPriority(1)
 
                     tapArea
@@ -64,6 +67,7 @@ struct TesbihatView: View {
                     controls
                         .padding(.horizontal, 20)
                         .padding(.bottom, 10)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 }
             }
         }
@@ -146,7 +150,7 @@ struct TesbihatView: View {
     private var title: some View {
         VStack(spacing: 10) {
             Text(current.arabic)
-                .font(.arabic(current.id == 3 ? arabicSize * 0.62 : arabicSize))
+                .font(.arabic(min(arabicSize, 42) * (current.id == 3 ? 0.62 : 1)))
                 .foregroundStyle(palette.ink)
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
@@ -156,6 +160,15 @@ struct TesbihatView: View {
                 .font(.serif(.title3, .semibold))
                 .foregroundStyle(palette.primary)
                 .multilineTextAlignment(.center)
+
+            if let reading = current.reading {
+                Text(reading)
+                    .font(.serif(.subheadline, .regular))
+                    .foregroundStyle(palette.ink)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(5)
+                    .minimumScaleFactor(0.7)
+            }
 
             OrnamentDivider()
 
@@ -172,7 +185,7 @@ struct TesbihatView: View {
     private var tapArea: some View {
         ZStack {
             BeadRing(total: current.target, filled: count)
-                .padding(22)
+                .padding(BeadRing.outerPadding)
 
             GeometryReader { geo in
                 VStack(spacing: 2) {
@@ -192,7 +205,7 @@ struct TesbihatView: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .frame(maxWidth: 380)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, minHeight: 92, maxHeight: .infinity) // uzun tehlil metni dokunma alanını yutmasın
         .contentShape(Rectangle())
         .onTapGesture { handleTap() }
         .accessibilityElement(children: .ignore)
@@ -207,7 +220,7 @@ struct TesbihatView: View {
             Button {
                 goBack()
             } label: {
-                Label("Önceki", systemImage: "chevron.left")
+                AdaptiveLabel(title: "Önceki", systemImage: "chevron.left")
             }
             .buttonStyle(PillButtonStyle())
             .disabled(!session.canGoBack)
@@ -228,9 +241,10 @@ struct TesbihatView: View {
             Button {
                 skipStep()
             } label: {
-                Label("Atla", systemImage: "chevron.right.2")
+                AdaptiveLabel(title: "Atla", systemImage: "chevron.right.2")
             }
             .buttonStyle(PillButtonStyle())
+            .accessibilityLabel("Adımı atla")
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
@@ -287,7 +301,7 @@ struct TesbihatView: View {
         withAnimation(.snappy(duration: 0.2)) { session = next }
         lastTap = Date.now.timeIntervalSince1970
         guard result != .ignored else { return }
-        DailyStats.add(1, in: modelContext)
+        DailyStats.add(1, for: statKey, in: modelContext)
         if result == .roundCompleted {
             completeStep()
         } else {
@@ -297,7 +311,7 @@ struct TesbihatView: View {
 
     private func completeStep() {
         Feedback.complete()
-        let record = DhikrRecord(name: current.name, arabic: current.arabic, count: current.target)
+        let record = DhikrRecord(name: current.name, arabic: current.arabic, count: current.target, dhikrKey: statKey)
         modelContext.insert(record)
         lastRecord = record
         let finishedStep = step
@@ -335,7 +349,7 @@ struct TesbihatView: View {
             lastRecord = nil
         }
         withAnimation(.snappy(duration: 0.2)) { session = next }
-        DailyStats.add(-1, in: modelContext)
+        DailyStats.undo(for: statKey, in: modelContext)
         Feedback.tap()
     }
 
@@ -346,5 +360,5 @@ struct TesbihatView: View {
 
 #Preview {
     TesbihatView()
-        .modelContainer(for: [DhikrRecord.self, DailyStat.self, LongGoal.self], inMemory: true)
+        .modelContainer(for: [DhikrRecord.self, DailyStat.self, DhikrDay.self, LongGoal.self], inMemory: true)
 }

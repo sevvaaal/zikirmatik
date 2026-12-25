@@ -213,6 +213,28 @@ struct TesbihatTests {
 @MainActor
 @Suite("Esmâ-ül Hüsnâ")
 struct EsmaTests {
+    /// Harflerin ebced değeri; baştaki "el" takısı, hareke ve şedde sayılmaz.
+    private func ebced(_ name: EsmaName) -> Int {
+        let values: [Unicode.Scalar: Int] = [
+            "ا": 1, "أ": 1, "إ": 1, "آ": 1, "ب": 2, "ج": 3, "د": 4, "ه": 5, "و": 6, "ؤ": 6, "ز": 7, "ح": 8, "ط": 9,
+            "ي": 10, "ئ": 10, "ك": 20, "ل": 30, "م": 40, "ن": 50, "س": 60, "ع": 70, "ف": 80, "ص": 90,
+            "ق": 100, "ر": 200, "ش": 300, "ت": 400, "ث": 500, "خ": 600, "ذ": 700, "ض": 800, "ظ": 900, "غ": 1000,
+        ]
+        let letters = name.arabic.unicodeScalars.filter { values[$0] != nil }
+        let hasArticle = name.id != 1 && letters.starts(with: "ال".unicodeScalars)
+        return letters.dropFirst(hasArticle ? 2 : 0).reduce(0) { $0 + values[$1]! }
+    }
+
+    @Test("99 ismin sayısı ebced değerine eşittir")
+    func countsMatchEbced() {
+        #expect(esmaulHusnaList.count == 99)
+        for name in esmaulHusnaList {
+            // Er-Raûf'ta hemzenin taşıyıcı vavı sayılmaz (رءوف), yaygın değer 286'dır.
+            let expected = name.id == 83 ? 286 : ebced(name)
+            #expect(name.zikirSayisi == expected, "\(name.name)")
+        }
+    }
+
     @Test("Başka isme geçip dönünce yarım sayım durur")
     func partialCountIsRemembered() {
         var session = EsmaSession(index: 13, count: 1200, targets: Array(repeating: 1281, count: 99))

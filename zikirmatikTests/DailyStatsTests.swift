@@ -10,7 +10,7 @@ struct DailyStatsTests {
 
     init() throws {
         container = try ModelContainer(
-            for: DhikrRecord.self, CustomDhikr.self, DailyStat.self, LongGoal.self,
+            for: DhikrRecord.self, CustomDhikr.self, DailyStat.self, DhikrDay.self, LongGoal.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
     }
@@ -96,9 +96,10 @@ struct DailyStatsTests {
         LongGoals.add(50, for: "preset:serbest", in: context)
         LongGoals.add(-1, for: "preset:salavat", in: context)
         #expect(goal.done == 99)
-        LongGoals.withdraw(40, named: "Salavat", on: 20261223, in: context)
+        goal.createdAt = .distantPast
+        LongGoals.withdraw(DhikrRecord(name: "Salavat", count: 40, dhikrKey: "preset:salavat", dayKey: 20261223), in: context)
         #expect(goal.done == 99)
-        LongGoals.withdraw(40, named: "Salavat", on: 20261224, in: context)
+        LongGoals.withdraw(DhikrRecord(name: "Salavat", count: 40, dhikrKey: "preset:salavat", dayKey: 20261224), in: context)
         #expect(goal.done == 59)
         LongGoals.add(40, for: "preset:salavat", in: context)
         #expect(goal.daysLeft(today: 20261224) == 10)
@@ -117,6 +118,7 @@ struct DailyStatsTests {
         context.insert(custom)
         context.insert(DhikrRecord(name: "Yâ Latîf", count: 129, isManual: true))
         context.insert(DailyStat(dayKey: 20261224, count: 129))
+        context.insert(DhikrDay(dayKey: 20261224, dhikrKey: DhikrLibrary.key(for: custom), count: 129))
         context.insert(LongGoal(dhikrKey: DhikrLibrary.key(for: custom), name: "Yâ Latîf", amount: 5000, done: 129, startKey: 20261224, endKey: 20270101))
         try context.save()
         let key = DhikrLibrary.key(for: custom)
@@ -135,11 +137,105 @@ struct DailyStatsTests {
         #expect(try stored.fetch(FetchDescriptor<DailyStat>()).map(\.dayKey) == [20261224])
         #expect(try stored.fetch(FetchDescriptor<DhikrRecord>()).first?.isManual == true)
         #expect(try stored.fetch(FetchDescriptor<LongGoal>()).first?.done == 129)
+        #expect(try stored.fetch(FetchDescriptor<DhikrDay>()).map(\.count) == [129])
         #expect(DhikrLibrary.resolve(key, customs: try stored.fetch(FetchDescriptor<CustomDhikr>())).name == "Yâ Latîf")
         #expect(defaults.string(forKey: "selectedDhikrKey") == key)
         #expect(defaults.integer(forKey: "count") == 17)
         #expect(defaults.integer(forKey: "esmaCount") == 0)
         #expect(defaults.object(forKey: SettingsKey.haptics) as? Bool == false)
+    }
+
+    @Test("Dün yarım kalan sayım bugün geri alınınca bugünkü başka zikir eksilmez")
+    func undoHitsTheRightDay() throws {
+        let context = container.mainContext
+        DailyStats.add(20, for: "a", on: 20260228, in: context)
+        DailyStats.add(10, for: "b", on: today, in: context)
+        DailyStats.undo(for: "a", in: context)
+        let stats = try context.fetch(FetchDescriptor<DailyStat>())
+        #expect(DailyStats.count(on: 20260228, in: stats) == 19)
+        #expect(DailyStats.count(on: today, in: stats) == 10)
+        DailyStats.undo(for: "b", in: context)
+        #expect(DailyStats.count(on: today, in: stats) == 9)
+        let days = try context.fetch(FetchDescriptor<DhikrDay>(sortBy: [SortDescriptor(\.dayKey)]))
+        #expect(days.map(\.count) == [19, 9])
+    }
+
+    @Test("Geri alma elle eklenen sayıya dokunmaz")
+    func undoSkipsManualEntries() throws {
+        let context = container.mainContext
+        DailyStats.add(20, for: "a", on: 20260228, in: context)
+        DailyStats.add(50, for: "a", on: today, in: context)
+        context.insert(DhikrRecord(name: "A", count: 50, isManual: true, dhikrKey: "a", dayKey: today))
+        DailyStats.undo(for: "a", in: context)
+        let stats = try context.fetch(FetchDescriptor<DailyStat>())
+        #expect(DailyStats.count(on: today, in: stats) == 50)
+        #expect(DailyStats.count(on: 20260228, in: stats) == 19)
+        DailyStats.add(1, for: "a", on: today, in: context)
+        DailyStats.undo(for: "a", in: context)
+        #expect(DailyStats.count(on: today, in: stats) == 50)
+    }
+
+    @Test("Silinen kayıt, adı değişen zikrin hedefinden düşer; sonradan konan hedefe dokunmaz")
+    func withdrawMatchesKeyAndTime() {
+        let context = container.mainContext
+        let noon = AppDay.date(20261224)
+        let record = DhikrRecord(name: "Yeni ad", count: 500, date: noon, isManual: true, dhikrKey: "custom:1", dayKey: 20261224)
+        func goal(key: String = "custom:1", name: String = "Eski ad", createdAt: Date) -> LongGoal {
+            let goal = LongGoal(dhikrKey: key, name: name, amount: 5000, done: 700, startKey: 20261224, endKey: 20270101, createdAt: createdAt)
+            context.insert(goal)
+            return goal
+        }
+        let before = goal(createdAt: noon.addingTimeInterval(-60))
+        let after = goal(createdAt: noon.addingTimeInterval(60))
+        let other = goal(key: "custom:2", name: "Yeni ad", createdAt: .distantPast)
+        LongGoals.withdraw(record, in: context)
+        #expect([before, after, other].map(\.done) == [200, 700, 700])
+        // Anahtarı olmayan eski kayıtta ada bakılır.
+        LongGoals.withdraw(DhikrRecord(name: "Yeni ad", count: 100, date: noon, dayKey: 20261224), in: context)
+        #expect([before, after, other].map(\.done) == [200, 700, 600])
+    }
+
+    @Test("Günlük ihtiyaç gün içinde azalıp ertesi gün geri çıkmaz")
+    func dailyNeedIsStable() {
+        let goal = LongGoal(dhikrKey: "a", name: "A", amount: 10_000, startKey: 20261224, endKey: 20270201)
+        #expect(goal.dailyNeed(today: 20261224) == 250)
+        goal.done = 250
+        #expect(goal.dailyNeed(today: 20261224, countedToday: 250) == 250)
+        #expect(goal.dailyNeed(today: 20261225) == 250)
+        // Hedef gün ortasında konduysa önceki çekilenler sayılmaz.
+        #expect(goal.dailyNeed(today: 20261224, countedToday: 900) == 250)
+    }
+
+    @Test("Sayaçta bitmemiş ve sonu en yakın hedef görünür")
+    func currentLongGoal() {
+        func goal(_ key: String, done: Int, end: Int) -> LongGoal {
+            LongGoal(dhikrKey: key, name: key, amount: 100, done: done, startKey: 20261201, endKey: end)
+        }
+        let near = goal("a", done: 5, end: 20270101)
+        let goals = [goal("a", done: 1, end: 20270301), goal("a", done: 100, end: 20261226), goal("a", done: 2, end: 20261220), goal("b", done: 3, end: 20261225), near]
+        #expect(LongGoals.current(for: "a", in: goals, today: 20261224) === near)
+        #expect(LongGoals.current(for: "c", in: goals, today: 20261224) == nil)
+    }
+
+    @Test("Sürüm 1 yedeği geri yüklenir")
+    func restoresVersion1Backup() throws {
+        let suite = "zikirmatik-test-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let preferences = try PropertyListSerialization.data(fromPropertyList: ["count": 7], format: .xml, options: 0).base64EncodedString()
+        let json = """
+        {"version": 1, "createdAt": "2026-12-24T09:00:00Z", "customs": [], "preferences": "\(preferences)",
+         "records": [{"name": "A", "arabic": "", "count": 33, "date": "2026-12-24T09:00:00Z", "isManual": true}],
+         "days": [{"key": 20261224, "count": 33}],
+         "goals": [{"dhikrKey": "a", "name": "A", "amount": 100, "done": 33, "startKey": 20261224, "endKey": 20270101}]}
+        """
+        try Backup.decode(Data(json.utf8)).restore(in: container.mainContext, defaults: defaults)
+        let stored = ModelContext(container)
+        let record = try #require(try stored.fetch(FetchDescriptor<DhikrRecord>()).first)
+        #expect(record.dhikrKey.isEmpty)
+        #expect(record.day == 20261224)
+        #expect(try stored.fetch(FetchDescriptor<LongGoal>()).first?.createdAt == .distantPast)
+        #expect(defaults.integer(forKey: "count") == 7)
     }
 
     @Test("Yabancı dosya yedek diye kabul edilmez")

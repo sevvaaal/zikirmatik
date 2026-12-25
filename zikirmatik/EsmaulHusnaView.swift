@@ -31,6 +31,7 @@ struct EsmaulHusnaView: View {
             savedData = EsmaSession.encode(newValue.saved)
         }
     }
+    private var statKey: String { "esma:\(current.id)" }
     private var current: EsmaName { esmaulHusnaList[min(max(index, 0), esmaulHusnaList.count - 1)] }
 
     var body: some View {
@@ -41,10 +42,13 @@ struct EsmaulHusnaView: View {
                 header
                     .padding(.horizontal, 20)
                     .padding(.top, 8)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
 
                 title
                     .padding(.top, 20)
                     .padding(.horizontal, 28)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .layoutPriority(1)
 
                 tapArea
                     .zIndex(-1) // ışık yazıların üstüne taşmasın
@@ -52,6 +56,7 @@ struct EsmaulHusnaView: View {
                 controls
                     .padding(.horizontal, 20)
                     .padding(.bottom, 10)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
         }
         .sheet(isPresented: $isListPresented) {
@@ -91,7 +96,7 @@ struct EsmaulHusnaView: View {
     private var title: some View {
         VStack(spacing: 10) {
             Text(current.arabic)
-                .font(.arabic(arabicSize))
+                .font(.arabic(min(arabicSize, 64)))
                 .foregroundStyle(palette.ink)
                 .multilineTextAlignment(.center)
                 .lineLimit(1)
@@ -115,7 +120,7 @@ struct EsmaulHusnaView: View {
     private var tapArea: some View {
         ZStack {
             BeadRing(total: current.zikirSayisi, filled: esmaCount)
-                .padding(22)
+                .padding(BeadRing.outerPadding)
 
             GeometryReader { geo in
                 VStack(spacing: 2) {
@@ -131,14 +136,14 @@ struct EsmaulHusnaView: View {
                         .foregroundStyle(palette.muted)
                         .monospacedDigit()
                 }
-                .padding(.horizontal, 56)
+                .padding(.horizontal, BeadRing.numberInset(side: geo.size.width))
                 .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .aspectRatio(1, contentMode: .fit)
         .frame(maxWidth: 380)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, minHeight: 92, maxHeight: .infinity) // çok büyük yazıda sayı kaybolmasın
         .contentShape(Rectangle())
         .onTapGesture { handleTap() }
         .accessibilityElement(children: .ignore)
@@ -153,9 +158,10 @@ struct EsmaulHusnaView: View {
             Button {
                 goToPrevious()
             } label: {
-                Label("Önceki", systemImage: "chevron.left")
+                AdaptiveLabel(title: "Önceki", systemImage: "chevron.left")
             }
             .buttonStyle(PillButtonStyle())
+            .accessibilityLabel("Önceki isim")
             .disabled(index == 0)
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -173,12 +179,10 @@ struct EsmaulHusnaView: View {
             Button {
                 goToNext()
             } label: {
-                HStack(spacing: 6) {
-                    Text("Sonraki")
-                    Image(systemName: "chevron.right")
-                }
+                AdaptiveLabel(title: "Sonraki", systemImage: "chevron.right", isIconTrailing: true)
             }
             .buttonStyle(PillButtonStyle())
+            .accessibilityLabel("Sonraki isim")
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
@@ -189,13 +193,13 @@ struct EsmaulHusnaView: View {
         var next = session
         let result = next.tap()
         withAnimation(.snappy(duration: 0.2)) { session = next }
-        DailyStats.add(1, in: modelContext)
+        DailyStats.add(1, for: statKey, in: modelContext)
         guard result == .roundCompleted else {
             Feedback.tap()
             return
         }
         Feedback.complete()
-        let record = DhikrRecord(name: current.name, arabic: current.arabic, count: current.zikirSayisi)
+        let record = DhikrRecord(name: current.name, arabic: current.arabic, count: current.zikirSayisi, dhikrKey: statKey)
         modelContext.insert(record)
         lastRecord = record
         let finishedIndex = index
@@ -214,7 +218,7 @@ struct EsmaulHusnaView: View {
             lastRecord = nil
         }
         withAnimation(.snappy(duration: 0.2)) { session = next }
-        DailyStats.add(-1, in: modelContext)
+        DailyStats.undo(for: statKey, in: modelContext)
         Feedback.tap()
     }
 
@@ -244,44 +248,17 @@ struct EsmaulHusnaListView: View {
 
     var body: some View {
         NavigationStack {
-            List(filtered) { esma in
-                Button {
-                    onSelect(esma.id - 1)
-                    dismiss()
-                } label: {
-                    HStack(spacing: 12) {
-                        Text("\(esma.id)")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(palette.muted)
-                            .frame(width: 26, alignment: .trailing)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(esma.name)
-                                .font(.serif(.headline, .medium))
-                                .foregroundStyle(palette.ink)
-                            Text(esma.meaning)
-                                .font(.caption)
-                                .foregroundStyle(palette.muted)
-                                .lineLimit(2)
-                        }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 3) {
-                            Text(esma.arabic)
-                                .font(.arabic(20))
-                                .foregroundStyle(palette.ink)
-                            Text("\(esma.zikirSayisi)")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(palette.muted)
-                        }
-                        if esma.id - 1 == selectedIndex {
-                            Image(systemName: "checkmark")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(palette.accent)
-                        }
+            List {
+                Section {
+                    ForEach(filtered) { esma in
+                        row(esma)
                     }
-                    .contentShape(Rectangle())
+                } footer: {
+                    if !filtered.isEmpty {
+                        Text("Sayılar, isimlerin ebced değerine dayanan geleneksel sayılardır. Dinî bir zorunluluk değildir, dilediğin kadar çekebilirsin.")
+                            .foregroundStyle(palette.muted)
+                    }
                 }
-                .buttonStyle(.plain)
-                .listRowBackground(palette.surface)
             }
             .scrollContentBackground(.hidden)
             .background(palette.background)
@@ -301,9 +278,49 @@ struct EsmaulHusnaListView: View {
         }
         .tint(palette.primary)
     }
+
+    private func row(_ esma: EsmaName) -> some View {
+        Button {
+            onSelect(esma.id - 1)
+            dismiss()
+        } label: {
+            HStack(spacing: 12) {
+                Text("\(esma.id)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(palette.muted)
+                    .frame(width: 26, alignment: .trailing)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(esma.name)
+                        .font(.serif(.headline, .medium))
+                        .foregroundStyle(palette.ink)
+                    Text(esma.meaning)
+                        .font(.caption)
+                        .foregroundStyle(palette.muted)
+                        .lineLimit(2)
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text(esma.arabic)
+                        .font(.arabic(20))
+                        .foregroundStyle(palette.ink)
+                    Text("\(esma.zikirSayisi)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(palette.muted)
+                }
+                if esma.id - 1 == selectedIndex {
+                    Image(systemName: "checkmark")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(palette.accent)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(palette.surface)
+    }
 }
 
 #Preview {
     EsmaulHusnaView()
-        .modelContainer(for: [DhikrRecord.self, DailyStat.self, LongGoal.self], inMemory: true)
+        .modelContainer(for: [DhikrRecord.self, DailyStat.self, DhikrDay.self, LongGoal.self], inMemory: true)
 }

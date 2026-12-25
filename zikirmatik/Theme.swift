@@ -22,7 +22,7 @@ enum AppTheme: String, CaseIterable, Identifiable {
         switch self {
         case .zumrut: return Color(light: 0x14604B, dark: 0x4FB393)
         case .lacivert: return Color(light: 0x1F3B6B, dark: 0x6F97D6)
-        case .bordo: return Color(light: 0x7B2432, dark: 0xD0616F)
+        case .bordo: return Color(light: 0x7B2432, dark: 0xDB7480)
         case .kahve: return Color(light: 0x5D3F2E, dark: 0xBE8F70)
         case .zeytin: return Color(light: 0x4F5B2A, dark: 0xA6B45C)
         }
@@ -183,14 +183,25 @@ struct BeadRing: View {
     @State private var completions = 0
 
     private static let margin: CGFloat = 36
+    private static let minimumRadius: CGFloat = 52
+    static let outerPadding: CGFloat = 22
+
+    /// Ortadaki sayının yan boşluğu: halka çiziliyorsa içine sığar, çizilmiyorsa bütün alanı kullanır.
+    static func numberInset(side: CGFloat) -> CGFloat {
+        let radius = side / 2 - outerPadding - margin
+        return radius >= minimumRadius ? outerPadding + margin + 8 : 4
+    }
     private static let kinds = 4
 
     var body: some View {
         GeometryReader { geo in
             let radius = max(min(geo.size.width, geo.size.height) / 2 - Self.margin, 0)
-            beads(radius: radius)
-            tassel
-                .position(x: geo.size.width / 2, y: geo.size.height / 2 + radius + 22)
+            // Küçük ekranda büyük yazı yer bırakmazsa halka sayının üstüne binmesin, yalnız sayı kalsın.
+            if radius >= Self.minimumRadius {
+                beads(radius: radius)
+                tassel
+                    .position(x: geo.size.width / 2, y: geo.size.height / 2 + radius + 22)
+            }
         }
         .background { BeadGlow() }
         .onChange(of: filled) { old, new in
@@ -308,6 +319,27 @@ struct PillButtonStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.7 : (isEnabled ? 1 : 0.4))
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+/// Çok büyük yazıda kesilmesin diye yalnız simgeye inen düğme etiketi.
+struct AdaptiveLabel: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let title: String
+    let systemImage: String
+    var isIconTrailing = false
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            Image(systemName: systemImage)
+        } else if isIconTrailing {
+            HStack(spacing: 6) {
+                Text(title)
+                Image(systemName: systemImage)
+            }
+        } else {
+            Label(title, systemImage: systemImage)
+        }
     }
 }
 

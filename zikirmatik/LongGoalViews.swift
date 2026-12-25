@@ -5,12 +5,14 @@ struct LongGoalRow: View {
     @Environment(\.palette) private var palette
     let goal: LongGoal
     let today: Int
+    /// Bu zikirden bugün çekilen.
+    var countedToday = 0
 
     private func number(_ value: Int) -> String { value.formatted(.number.locale(appLocale)) }
 
     private var note: String {
         if goal.remaining == 0 { return "Hedef tamamlandı" }
-        guard let need = goal.dailyNeed(today: today) else {
+        guard let need = goal.dailyNeed(today: today, countedToday: countedToday) else {
             return "Süre doldu, \(number(goal.remaining)) kaldı"
         }
         let days = goal.daysLeft(today: today)

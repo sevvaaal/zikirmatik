@@ -9,6 +9,8 @@ struct QuietModeView: View {
     let count: Int
     /// 0 = sınırsız
     let target: Int
+    /// Sayı hedefe kalanı mı gösteriyor.
+    var isCountdown = false
     let onTap: () -> Void
     let onUndo: () -> Void
 
@@ -32,12 +34,12 @@ struct QuietModeView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                 if target > 0 {
-                    Text("/ \(target)")
+                    Text(isCountdown ? "kaldı" : "/ \(target)")
                         .font(.serif(.footnote, .regular))
                         .monospacedDigit()
                 }
                 Spacer()
-                Text("Her yere dokunabilirsin.\nGeri almak için sola kaydır, çıkmak için basılı tut.")
+                Text("Cami modu: ses kapalı, ekran loş.\nSaymak için her yere dokun. Geri almak için sola kaydır, çıkmak için basılı tut.")
                     .font(.footnote)
                     .multilineTextAlignment(.center)
                     .padding(.bottom, 24)
@@ -59,7 +61,7 @@ struct QuietModeView: View {
         .preferredColorScheme(.dark)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) çek")
-        .accessibilityValue(target > 0 ? "\(count), hedef \(target)" : "\(count)")
+        .accessibilityValue(isCountdown ? "\(count) kaldı, hedef \(target)" : target > 0 ? "\(count), hedef \(target)" : "\(count)")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, onTap)
         .accessibilityAction(named: "Geri al", onUndo)

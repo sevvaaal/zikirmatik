@@ -18,7 +18,7 @@ struct zikirmatikApp: App {
         WindowGroup {
             RootView()
         }
-        .modelContainer(for: [DhikrRecord.self, CustomDhikr.self, DailyStat.self, LongGoal.self])
+        .modelContainer(for: [DhikrRecord.self, CustomDhikr.self, DailyStat.self, DhikrDay.self, LongGoal.self])
     }
 }
 
@@ -74,6 +74,7 @@ struct RootView: View {
                 try? await Task.sleep(for: .seconds(untilNextMinute + 0.05))
             }
         }
+        .background { ReminderSync(today: AppDay.key(for: now, startHour: dayStartHour)) }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             now = .now
         }
@@ -103,5 +104,37 @@ struct RootView: View {
     private func applyIdleTimer() {
         // Yalnız sayaç sekmelerinde; Geçmiş ve Ayarlar açıkken pil harcamasın.
         UIApplication.shared.isIdleTimerDisabled = keepAwake && selectedTab < 3
+    }
+}
+
+/// Hatırlatıcıyı ayarlara ve günün hedefine uyduran görünmez parça.
+/// Ayrı durur ki her dokunuşta bütün sekmeler yeniden çizilmesin.
+private struct ReminderSync: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @Query private var stats: [DailyStat]
+    @AppStorage(SettingsKey.reminderEnabled) private var isEnabled = false
+    @AppStorage(SettingsKey.reminderMinutes) private var minutes = 21 * 60
+    @AppStorage(SettingsKey.dailyGoal) private var dailyGoal = 100
+    @AppStorage(SettingsKey.dayStartHour) private var dayStartHour = 0
+    private let today: Int
+
+    private struct State: Equatable {
+        var isActive: Bool, isEnabled: Bool, minutes: Int, isGoalMet: Bool, today: Int, dayStart: Int
+    }
+
+    init(today: Int) {
+        self.today = today
+        _stats = Query(filter: #Predicate { $0.dayKey == today })
+    }
+
+    var body: some View {
+        let state = State(
+            isActive: scenePhase == .active, isEnabled: isEnabled, minutes: minutes,
+            isGoalMet: (stats.first?.count ?? 0) >= dailyGoal, today: today, dayStart: dayStartHour
+        )
+        Color.clear.task(id: state) {
+            guard state.isActive else { return }
+            await Reminder.sync(isEnabled: state.isEnabled, minutes: state.minutes, isGoalMet: state.isGoalMet)
+        }
     }
 }

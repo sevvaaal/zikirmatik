@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 struct Backup: Codable {
     struct Record: Codable {
         var name: String, arabic: String, count: Int, date: Date, isManual: Bool
+        /// Sürüm 1 yedeklerinde yok.
+        var dhikrKey: String?, dayKey: Int?
     }
     struct Custom: Codable {
         var id: UUID, name: String, arabic: String, meaning: String, target: Int, createdAt: Date
@@ -16,11 +18,16 @@ struct Backup: Codable {
     }
     struct Goal: Codable {
         var dhikrKey: String, name: String, amount: Int, done: Int, startKey: Int, endKey: Int
+        /// Sürüm 1 yedeklerinde yok.
+        var createdAt: Date?
+    }
+    struct DhikrCount: Codable {
+        var day: Int, dhikrKey: String, count: Int
     }
 
     enum Failure: Error { case newerVersion }
 
-    static let currentVersion = 1
+    static let currentVersion = 2
 
     var version = Backup.currentVersion
     var createdAt = Date.now
@@ -28,6 +35,8 @@ struct Backup: Codable {
     var customs: [Custom]
     var days: [Day]
     var goals: [Goal]
+    /// Sürüm 1 yedeklerinde yok.
+    var dhikrDays: [DhikrCount]?
     /// Sayaçlar ve ayarlar.
     var preferences: Data
 
@@ -35,15 +44,16 @@ struct Backup: Codable {
 
     init(from context: ModelContext, defaults: UserDefaults = .standard) throws {
         records = try context.fetch(FetchDescriptor<DhikrRecord>()).map {
-            Record(name: $0.name, arabic: $0.arabic, count: $0.count, date: $0.date, isManual: $0.isManual)
+            Record(name: $0.name, arabic: $0.arabic, count: $0.count, date: $0.date, isManual: $0.isManual, dhikrKey: $0.dhikrKey, dayKey: $0.dayKey)
         }
         customs = try context.fetch(FetchDescriptor<CustomDhikr>()).map {
             Custom(id: $0.id, name: $0.name, arabic: $0.arabic, meaning: $0.meaning, target: $0.target, createdAt: $0.createdAt)
         }
         days = try context.fetch(FetchDescriptor<DailyStat>()).map { Day(key: $0.dayKey, count: $0.count) }
         goals = try context.fetch(FetchDescriptor<LongGoal>()).map {
-            Goal(dhikrKey: $0.dhikrKey, name: $0.name, amount: $0.amount, done: $0.done, startKey: $0.startKey, endKey: $0.endKey)
+            Goal(dhikrKey: $0.dhikrKey, name: $0.name, amount: $0.amount, done: $0.done, startKey: $0.startKey, endKey: $0.endKey, createdAt: $0.createdAt)
         }
+        dhikrDays = try context.fetch(FetchDescriptor<DhikrDay>()).map { DhikrCount(day: $0.dayKey, dhikrKey: $0.dhikrKey, count: $0.count) }
         var values: [String: Any] = [:]
         for key in AppData.counterKeys + SettingsKey.all {
             values[key] = defaults.object(forKey: key)
@@ -74,7 +84,10 @@ struct Backup: Codable {
         do {
             try AppData.deleteModels(in: context)
             for item in records {
-                context.insert(DhikrRecord(name: item.name, arabic: item.arabic, count: item.count, date: item.date, isManual: item.isManual))
+                context.insert(DhikrRecord(
+                    name: item.name, arabic: item.arabic, count: item.count, date: item.date,
+                    isManual: item.isManual, dhikrKey: item.dhikrKey ?? "", dayKey: item.dayKey ?? 0
+                ))
             }
             for item in customs {
                 let custom = CustomDhikr(name: item.name, arabic: item.arabic, meaning: item.meaning, target: item.target)
@@ -84,7 +97,13 @@ struct Backup: Codable {
             }
             for item in days { context.insert(DailyStat(dayKey: item.key, count: max(item.count, 0))) }
             for item in goals {
-                context.insert(LongGoal(dhikrKey: item.dhikrKey, name: item.name, amount: item.amount, done: item.done, startKey: item.startKey, endKey: item.endKey))
+                context.insert(LongGoal(
+                    dhikrKey: item.dhikrKey, name: item.name, amount: item.amount, done: item.done,
+                    startKey: item.startKey, endKey: item.endKey, createdAt: item.createdAt ?? .distantPast
+                ))
+            }
+            for item in dhikrDays ?? [] {
+                context.insert(DhikrDay(dayKey: item.day, dhikrKey: item.dhikrKey, count: max(item.count, 0)))
             }
             try context.save()
         } catch {

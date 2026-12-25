@@ -30,19 +30,19 @@ struct GuideView: View {
             "Düzenlemek ya da silmek için listede sola kaydır.",
         ]),
         Page(id: 3, title: "Namaz tesbihatı", lines: [
-            "33 Sübhanallah, 33 Elhamdülillah, 33 Allahu Ekber ve tehlil sırayla gelir.",
+            "Tesbihatın 33'lük tesbih ve tehlil bölümü: 33 Sübhanallah, 33 Elhamdülillah, 33 Allahu Ekber ve tehlil sırayla gelir.",
             "Her adım dolunca kendiliğinden sonrakine geçer; üstteki çubuklar nerede olduğunu gösterir.",
             "Yarım kalırsa kaldığın yerden devam edersin; uzun ara verdiysen önce sorar.",
         ]),
         Page(id: 4, title: "Esmâ-ül Hüsnâ", lines: [
-            "Allah'ın 99 ismi, her birinin anlamı ve zikir sayısıyla.",
+            "Allah'ın 99 ismi, her birinin anlamı ve ebced değerine dayanan geleneksel zikir sayısıyla.",
             "Sayı dolunca bir sonraki isme geçer. \"Liste\" düğmesinden arayıp istediğin isme atlayabilirsin.",
             "Başka isme geçersen yarım kalan sayın durur.",
         ]),
         Page(id: 5, title: "Geçmiş ve hedef", lines: [
             "Her dokunuş günün toplamına yazılır; tamamlanan turlar ayrıca listelenir.",
-            "Günlük hedefini Ayarlar'dan belirle; halka o güne göre dolar, seri kesintisiz günleri sayar.",
-            "\"Hedef ekle\" ile 40 günde 10.000 salavat gibi uzun bir hedef koyabilirsin.",
+            "Günlük hedefini Ayarlar'dan belirle; halka bu hedefe göre dolar, seri ara vermeden zikir çektiğin günleri sayar.",
+            "\"Hedef ekle\" ile 40 günde 10.000 salavat gibi uzun bir hedef koyabilirsin; ilerlemesi o zikri çekerken sayacın altında da görünür.",
             "Ayarlar'dan yedek alabilir; tema, ses, titreşim ve günlük hatırlatıcıyı düzenleyebilirsin.",
         ]),
     ]
@@ -60,9 +60,15 @@ struct GuideView: View {
                         .foregroundStyle(palette.muted)
                     Spacer()
                     if !isLast {
-                        Button("Atla") { dismiss() }
-                            .font(.subheadline)
-                            .foregroundStyle(palette.primary)
+                        Button {
+                            dismiss()
+                        } label: {
+                            Text("Atla")
+                                .font(.subheadline)
+                                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                                .contentShape(Rectangle())
+                        }
+                        .foregroundStyle(palette.primary)
                     }
                 }
                 .padding(.horizontal, 24)
