@@ -32,7 +32,7 @@ Zikirlerini sayar, namaz tesbihatını adım adım yaptırır, her günün kayd�
 
 **Zikir**
 - Her dokunuşta bir tanesi dolan tesbih halkası
-- Arapçası ve anlamıyla hazır zikirler, istersen kendi zikrini ekleme ve düzenleme
+- Arapçası, okunuşu ve anlamıyla hazır zikirler, istersen kendi zikrini ekleme ve düzenleme
 - Her zikir kaldığı yeri hatırlar; başka zikre geçip dönünce sayın durur
 - 33, 99, 100, 500, 1000, özel sayı ya da sınırsız hedef
 - İleri veya geri sayım, yanlış dokunuş için geri alma
@@ -45,19 +45,19 @@ Zikirlerini sayar, namaz tesbihatını adım adım yaptırır, her günün kayd�
 - Uzun aradan sonra devam mı, baştan mı diye sorar; önceki adıma dönülebilir
 
 **Esmâ-ül Hüsnâ**
-- 99 isim; Arapçası, anlamı ve zikir sayısıyla
+- 99 isim; Arapçası, anlamı ve ebced değerine dayanan geleneksel zikir sayısıyla
 - İsim ya da anlamla arama ("kabid" yazınca "El-Kâbıd" bulunur)
 
 **Geçmiş**
 - Günlük hedef, kesintisiz gün serisi ve son 7 günün grafiği
-- "40 günde 10.000 salavat" gibi uzun vadeli hedefler
+- "40 günde 10.000 salavat" gibi uzun vadeli hedefler; ilerleme sayaç ekranında da görünür
 - Tamamlanan turların listesi
 - Gece geç çekenler için ayarlanabilir gün başlangıcı
 
 **Kişiselleştirme**
 - Zümrüt, lacivert, bordo, kahve ve zeytin temaları, koyu mod
 - Gün doğumundan geceye saate göre renk değiştiren gökyüzü zemini
-- Titreşim, ses ve günlük hatırlatıcı
+- Titreşim, ses ve günlük hatırlatıcı; günün hedefi dolduysa hatırlatmaz
 
 <div align="center">
 <img src="docs/screenshots/zikir-koyu.png" width="260" alt="Koyu modda zikir sayacı">
